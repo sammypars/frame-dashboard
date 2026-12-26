@@ -62,10 +62,14 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 .dots button{width:44px;height:44px;display:grid;place-items:center}
 .dots i{display:block;width:8px;height:8px;border-radius:4px;background:#5C707C}.dots [aria-current] i{width:24px;background:var(--ice)}
 /* weather */
-.fact span{display:block;font-size:16px;line-height:22px;color:var(--mut)}.fact b{display:block;font-size:24px;line-height:32px;font-weight:500}
-.day{display:grid;grid-template-columns:150px 44px 130px 160px minmax(0,1fr) 170px;align-items:center;height:43px;border-top:1px solid var(--line);font-size:20px}
-.day small{font-size:16px;color:var(--mut)}
-.bar{position:relative;height:8px;border-radius:4px;background:#16212A;margin-right:28px}.bar i{position:absolute;top:0;height:8px;border-radius:4px;background:var(--ice)}
+#weather{padding:44px 56px 28px;display:flex;flex-direction:column;justify-content:space-between}
+.wtop{display:flex;align-items:flex-start;justify-content:space-between}.wt{font-size:136px;line-height:120px;font-weight:200;letter-spacing:-6px}
+.parts,.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);text-align:center}
+.parts{padding:24px 0;border-radius:32px;background:#111B22}
+.parts>div,.days>div{display:flex;flex-direction:column;align-items:center}.parts>div{gap:10px}
+.parts span{font-size:20px;line-height:26px;color:var(--mut)}.parts b{font-size:38px;line-height:44px;font-weight:300}
+.days span{font-size:21px;line-height:28px;font-weight:500}.days svg{margin:12px 0 10px}.days b{font-size:44px;line-height:50px;font-weight:300}
+.days i{font-style:normal;font-size:24px;line-height:32px;color:var(--mut)}.days small{font-size:18px;line-height:26px;color:var(--ice)}
 /* calendar */
 .wk{display:grid;grid-template-columns:64px repeat(7,minmax(0,1fr))}
 .wh{display:flex;align-items:center;gap:10px;padding-left:8px;height:48px;font-size:18px;color:var(--mut)}.wh b{font-size:26px;font-weight:500;color:var(--ink)}
@@ -124,7 +128,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <div style="display:flex;gap:14px"><button class="btn" type="submit">Save</button><button type="button" id="setx" style="height:48px;padding:0 20px">Close</button></div>
 </form></div>
 </div>
-<script src="config.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="config.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

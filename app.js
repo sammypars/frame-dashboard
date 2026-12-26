@@ -86,23 +86,30 @@ function drawHomeWx() {
   const T = w.hourly.temperature_2m.slice(i0, i0 + 12); T[0] = w.current.temperature_2m; const a = Math.min(...T), b = Math.max(...T), span = Math.max(6, b - a), x = (i) => 29 + i * 58.33, y = (v) => +(92 - (v - a) / span * 64).toFixed(1), top = T.indexOf(b);
   $("hhours").innerHTML = `<svg aria-hidden="true" width="700" height="108" viewBox="0 0 700 108" style="display:block"><path d="M${T.map((v, i) => x(i).toFixed(1) + " " + y(v)).join("L")}" fill="none" stroke="#8FD6F2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${top ? `<circle cx="${x(top)}" cy="${y(b)}" r="6" fill="#FFB27A"/>` : ""}<circle cx="29" cy="${y(T[0])}" r="7" fill="#EAF2F5"/></svg><div class="hours">${T.map((v, i) => { const t = w.hourly.time[i0 + i], h = +t.slice(11, 13); return `<div><b>${r(v)}°</b><i>${r(w.hourly.precipitation_probability[i0 + i])}%</i><span>${i === 0 ? "Now" : hour(t, h % 12 !== 0 && i !== 1)}</span></div>`; }).join("")}</div>`;
 }
+/* the next five parts of the day, starting with the one happening now */
+const PARTS = [["Morning", 6, 11, 9], ["Midday", 11, 14, 12], ["Afternoon", 14, 18, 15], ["Evening", 18, 22, 19], ["Night", 22, 30, 25]];
+function dayParts(h) {
+  const n = local(), nowH = +n.slice(11, 13), out = [];
+  for (let d = -1; d < 3 && out.length < 5; d++) for (const [name, a, b, mid] of PARTS) {
+    if (out.length === 5 || d * 24 + b <= nowH) continue;
+    const at = (x) => h.time.indexOf(`${addDays(today(), d + Math.floor(x / 24))}T${String(x % 24).padStart(2, "0")}:00`), hrs = [];
+    for (let x = a; x < b; x++) { const i = at(x); if (i >= 0 && d * 24 + x >= nowH) hrs.push(i); }
+    if (!hrs.length) continue;
+    const m = at(mid), i = hrs.includes(m) ? m : hrs[0], wet = hrs.filter((x) => wetAt(h, x));
+    let k = wet.length * 2 >= hrs.length ? (kind(h.weather_code[wet[0]])[0] === "snow" ? "snow" : "rain") : kind(h.weather_code[i])[0]; if (k === "rain" && !wet.length) k = "cloud"; if (k === "sun" && (name === "Night" || (name === "Evening"))) k = "moon";
+    out.push({ name, k, t: h.temperature_2m[i] });
+  }
+  return out;
+}
+const tone = (k) => (k === "rain" || k === "snow" ? "var(--ice)" : k === "sun" ? "var(--warm)" : "var(--ink)");
 function drawWx() {
   const w = S.wx[S.city], seg = `<div class="seg" role="group" aria-label="City">${Object.entries(CONFIG.cities).map(([k, c]) => `<button type="button" data-city="${k}" aria-pressed="${k === S.city}">${esc(c.name)}</button>`).join("")}</div>`;
-  if (!w) { $("weather").innerHTML = `<div class="row"><h1 class="title">${esc(CONFIG.cities[S.city].name)}</h1>${seg}</div><p class="mut" style="margin-top:20px;font-size:20px">Loading weather</p>`; return; }
-  const h = w.hourly, c = w.current, day = today(), i0 = nowIndex(w), di = Math.max(0, w.daily.time.indexOf(day)); let k = kind(c.weather_code)[0]; if (k === "sun" && !c.is_day) k = "moon";
-  const facts = [["Wind", `${r(c.wind_speed_10m)} mph ${compass(c.wind_direction_10m)}`], ["Humidity", r(c.relative_humidity_2m) + "%"], ["Sunrise", clock(w.daily.sunrise[di])], ["Sunset", clock(w.daily.sunset[di])]];
-  const idx = h.time.map((t, i) => [t, i]).filter(([t]) => t.startsWith(day)).map(([, i]) => i), T = idx.map((i) => h.temperature_2m[i]);
-  let svg = "";
-  if (T.length > 1) {
-    const { lo, hi } = hiLo(h, day), span = Math.max(8, hi.v - lo.v), X = (i) => +(24 + i * 1144 / 23).toFixed(1), Y = (v) => +(108 - (v - lo.v) / span * 70).toFixed(1), at = (t) => +t.slice(11, 13);
-    const anc = (px) => (px < 110 ? "start" : px > 1080 ? "end" : "middle"), nx = 24 + mins(local()) / 60 * 1144 / 23, nxc = Math.min(nx, 1168), end = nxc > 1080;
-    const lab = (o, txt, col, dy) => `<circle cx="${X(at(o.t))}" cy="${Y(o.v)}" r="6" fill="${col}"/><text x="${X(at(o.t))}" y="${Y(o.v) + dy}" text-anchor="${anc(X(at(o.t)))}" font-size="18" font-weight="500" fill="${col}">${txt} ${r(o.v)}° at ${hour(o.t)}</text>`;
-    svg = `<svg role="img" aria-label="Temperature and rain chance today" width="1192" height="212" viewBox="0 0 1192 212" style="display:block;margin-top:16px"><g font-family="Geist,sans-serif">${idx.map((i, n) => { const v = (h.precipitation_probability[i] ?? 0) * .4; return `<rect x="${X(n) - 17}" y="${180 - v}" width="34" height="${v}" rx="${Math.min(4, v / 2)}" fill="#234557"/>`; }).join("")}<path d="M${nxc} 128V180" stroke="#EAF2F5" stroke-width="2"/><text x="${nxc + (end ? -8 : 8)}" y="140" text-anchor="${end ? "end" : "start"}" font-size="16" font-weight="500" fill="#EAF2F5">Now</text><path d="M${T.map((v, i) => X(i) + " " + Y(v)).join("L")}" fill="none" stroke="#8FD6F2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${lab(lo, "Low", "#8FD6F2", 26)}${lab(hi, "High", "#FFB27A", -14)}${[0, 3, 6, 9, 12, 15, 18, 21].map((n) => `<text x="${X(n)}" y="204" text-anchor="${n ? "middle" : "start"}" font-size="16" fill="#93A7B3">${n % 12 || 12} ${n < 12 ? "AM" : "PM"}</text>`).join("")}</g></svg>`;
-  }
+  if (!w) { $("weather").innerHTML = `<div class="wtop"><h1 class="title">Loading weather</h1>${seg}</div>`; return; }
+  const h = w.hourly, c = w.current, day = today(), i0 = nowIndex(w), { lo, hi } = hiLo(h, day); let k = kind(c.weather_code)[0]; if (k === "sun" && !c.is_day) k = "moon";
   const days = w.daily.time.map((d, i) => ({ d, i, ...hiLo(h, d) })).filter((x) => x.d >= day && x.hi).slice(0, 7);
-  const mn = Math.min(...days.map((x) => x.lo.v)) - 2, mx = Math.max(...days.map((x) => x.hi.v)) + 2;
-  const rows = days.map((x) => { const kd = kind(w.daily.weather_code[x.i])[0]; return `<div class="day"><div style="font-weight:500">${x.d === day ? "Today" : dfmt(x.d, { weekday: "long" })}</div>${icon(kd, 28, kd === "sun" ? "var(--warm)" : "var(--ink)")}<div class="ice" style="font-size:18px">${r(w.daily.precipitation_probability_max[x.i])}% ${kd === "snow" ? "snow" : "rain"}</div><div><b style="font-weight:500">${r(x.lo.v)}°</b> <small>at ${hour(x.lo.t)}</small></div><div class="bar"><i style="left:${(x.lo.v - mn) / (mx - mn) * 100}%;width:${(x.hi.v - x.lo.v) / (mx - mn) * 100}%"></i></div><div><b class="warm" style="font-weight:500">${r(x.hi.v)}°</b> <small>at ${hour(x.hi.t)}</small></div></div>`; }).join("");
-  $("weather").innerHTML = `<div class="row"><div class="now" style="gap:20px">${icon(k, 72)}<div class="t">${r(c.temperature_2m)}°</div><div><h1 style="font-size:24px;line-height:32px;font-weight:500">${esc(CONFIG.cities[S.city].name)}</h1><div class="mut" style="font-size:20px;line-height:28px">${esc(headline(w, i0))} · feels like ${r(c.apparent_temperature)}°</div></div></div><div style="display:flex;gap:30px;align-items:center">${facts.map(([a, b]) => `<div class="fact"><span>${a}</span><b>${b}</b></div>`).join("")}</div></div>${svg}<div class="row" style="margin:6px 0 8px"><h2 class="mut" style="font-size:20px;font-weight:500">This week</h2>${seg}</div>${rows}`;
+  $("weather").innerHTML = `<div class="wtop"><div style="display:flex;align-items:center;gap:28px">${icon(k, 104)}<div class="wt">${r(c.temperature_2m)}°</div><div style="max-width:410px"><h1 style="font-size:30px;line-height:38px;font-weight:500">${esc(headline(w, i0))}</h1><div class="mut" style="margin-top:4px;font-size:21px;line-height:30px">${hi ? `High ${r(hi.v)}° at ${hour(hi.t)}<br>Low ${r(lo.v)}° at ${hour(lo.t)}` : ""}</div></div></div>${seg}</div>
+<div class="parts">${dayParts(h).map((p) => `<div><span>${p.name}</span>${icon(p.k, 46, tone(p.k))}<b>${r(p.t)}°</b></div>`).join("")}</div>
+<div class="days">${days.map((x) => { const kd = kind(w.daily.weather_code[x.i])[0], p = w.daily.precipitation_probability_max[x.i] ?? 0, wet = kd === "rain" || kd === "snow"; return `<div><span>${x.d === day ? "Today" : dfmt(x.d, { weekday: "short" })}</span>${icon(kd, 42, tone(kd))}<b>${r(x.hi.v)}°</b><i>${r(x.lo.v)}°</i><small>${wet || p >= 30 ? `${r(p)}% ${kd === "snow" ? "snow" : "rain"}` : "Dry"}</small></div>`; }).join("")}</div>`;
 }
 
 /* ---------- ski ---------- */
