@@ -1,0 +1,329 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("frame." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("frame." + k, JSON.stringify(v)); } catch (e) {} }
+};
+const DEMO = new URLSearchParams(location.search).has("demo");
+
+/* ---------- time: everything is a local "YYYY-MM-DDTHH:MM" string in one time zone ---------- */
+const partsFmt = new Intl.DateTimeFormat("en-US", { timeZone: CONFIG.tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+function local(ms = Date.now()) { const p = {}; for (const x of partsFmt.formatToParts(ms)) p[x.type] = x.value; return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; }
+const today = () => local().slice(0, 10);
+const D = (day) => new Date(day + "T12:00:00Z");
+const addDays = (day, n) => { const d = D(day); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dfmt = (day, o) => D(day).toLocaleDateString("en-US", { timeZone: "UTC", ...o });
+const mins = (t) => +t.slice(11, 13) * 60 + +t.slice(14, 16);
+const hour = (t, short) => { const h = +t.slice(11, 13); return (h % 12 || 12) + (short ? "" : h < 12 ? " AM" : " PM"); };
+const clock = (t, ampm = true) => `${+t.slice(11, 13) % 12 || 12}:${t.slice(14, 16)}${ampm ? (+t.slice(11, 13) < 12 ? " AM" : " PM") : ""}`;
+const r = (v) => (v == null || isNaN(v) ? "–" : Math.round(v));
+const inch = (v) => (v == null || isNaN(v) ? "–" : (v < 0.05 ? "0" : v < 10 ? String(+v.toFixed(1)) : String(Math.round(v))) + '"');
+const compass = (d) => (d == null ? "" : ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(d / 45) % 8]);
+
+/* ---------- weather words and icons ---------- */
+function kind(c) {
+  if (c == null) return ["cloud", "–"];
+  if (c === 0) return ["sun", "Clear"]; if (c === 1) return ["sun", "Mostly clear"]; if (c === 2) return ["part", "Partly cloudy"]; if (c === 3) return ["cloud", "Cloudy"];
+  if (c === 45 || c === 48) return ["fog", "Fog"]; if (c >= 51 && c <= 57) return ["rain", "Drizzle"]; if (c === 66 || c === 67) return ["rain", "Freezing rain"];
+  if (c >= 61 && c <= 65) return ["rain", "Rain"]; if (c >= 71 && c <= 77) return ["snow", "Snow"]; if (c >= 80 && c <= 82) return ["rain", "Showers"];
+  if (c === 85 || c === 86) return ["snow", "Snow showers"]; if (c >= 95) return ["rain", "Thunderstorms"]; return ["cloud", "Cloudy"];
+}
+const PATHS = {
+  rain: '<path d="M14 30a8 8 0 0 1 .6-16A11 11 0 0 1 36 16a7 7 0 0 1-1 14z"/><path d="M16 36l-2 5M24 36l-2 5M32 36l-2 5"/>',
+  cloud: '<path d="M14 35a8 8 0 0 1 .6-16A11 11 0 0 1 36 21a7 7 0 0 1-1 14z"/>',
+  fog: '<path d="M14 28a8 8 0 0 1 .6-16A11 11 0 0 1 36 14a7 7 0 0 1-1 14z"/><path d="M10 34h28M15 40h18"/>',
+  sun: '<circle cx="24" cy="24" r="8"/><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11 11l4 4M33 33l4 4M37 11l-4 4M15 33l-4 4"/>',
+  moon: '<path d="M29 8a16 16 0 1 0 11 22A13 13 0 0 1 29 8z"/>',
+  snow: '<path d="M24 7v34M9 15l30 18M39 15L9 33M20 10l4 4 4-4M20 38l4-4 4 4"/>',
+  part: '<path d="M18 10V6M8 20H4M10 12L7 9M26 12l3-3"/><path d="M11 22a8 8 0 0 1 14-7"/><path d="M18 38a7 7 0 0 1 .5-14A9 9 0 0 1 36 26a6 6 0 0 1-1 12z"/>'
+};
+const icon = (k, s, c = "var(--ice)") => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 48 48" fill="none" stroke="${c}" stroke-width="${s > 50 ? 2 : 2.6}" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${PATHS[k]}</svg>`;
+
+/* ---------- state ---------- */
+const S = {
+  screen: 0, city: CONFIG.homeCity, mtn: store.get("mtn", "bachelor"), calView: store.get("calView", "week"),
+  wx: store.get("wx", {}), ski: store.get("ski", {}), cal: store.get("cal", null), calErr: "", live: store.get("live", true), ok: Date.now()
+};
+if (!CONFIG.mountains[S.mtn]) S.mtn = "bachelor";
+async function getJSON(u) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
+  try { const res = await fetch(u, { signal: c.signal }); if (!res.ok) throw new Error("HTTP " + res.status); return await res.json(); } finally { clearTimeout(t); }
+}
+/* a drawing error on one screen must never blank the others */
+const safe = (fn) => { try { fn(); } catch (e) { console.error(e); } };
+
+/* ---------- weather ---------- */
+const OM = "https://api.open-meteo.com/v1/forecast?temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=" + encodeURIComponent(CONFIG.tz);
+async function loadWeather() {
+  await Promise.allSettled(Object.entries(CONFIG.cities).map(async ([k, c]) => {
+    const j = await getJSON(`${OM}&latitude=${c.lat}&longitude=${c.lon}&forecast_days=8&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=weather_code,precipitation_probability_max,sunrise,sunset`);
+    S.wx[k] = { at: Date.now(), ...j }; S.ok = Date.now();
+  }));
+  store.set("wx", S.wx); drawWeather();
+}
+function hiLo(h, day) {
+  let lo = null, hi = null;
+  h.time.forEach((t, i) => { const v = h.temperature_2m[i]; if (!t.startsWith(day) || v == null) return; if (!lo || v < lo.v) lo = { v, t }; if (!hi || v > hi.v) hi = { v, t }; });
+  return { lo, hi };
+}
+const wetAt = (h, i) => (h.precipitation_probability[i] ?? 0) >= 45 && (h.precipitation[i] ?? 0) >= 0.005;
+function headline(w, i0) {
+  const h = w.hourly, word = (i) => (kind(h.weather_code[i])[0] === "snow" ? "Snow" : "Rain"), end = Math.min(i0 + 18, h.time.length - 1);
+  const wetNow = ["rain", "snow"].includes(kind(w.current.weather_code)[0]) || wetAt(h, i0);
+  if (wetNow) { const wd = kind(w.current.weather_code)[0] === "snow" ? "Snow" : ["rain"].includes(kind(w.current.weather_code)[0]) ? "Rain" : word(i0); for (let i = i0 + 1; i < end; i++) if (!wetAt(h, i) && !wetAt(h, i + 1)) return `${wd} until about ${hour(h.time[i])}`; return `${wd} through the day`; }
+  for (let i = i0 + 1; i <= Math.min(i0 + 12, end); i++) if (wetAt(h, i)) return `${kind(w.current.weather_code)[1]}, ${word(i).toLowerCase()} around ${hour(h.time[i])}`;
+  return kind(w.current.weather_code)[1];
+}
+const setCity = (k) => { S.city = k; safe(drawWx); };
+function drawWeather() { safe(drawHomeWx); safe(drawWx); safe(drawStale); }
+function nowIndex(w) { const n = local().slice(0, 13); return Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(n))); }
+function drawHomeWx() {
+  const w = S.wx[CONFIG.homeCity], name = CONFIG.cities[CONFIG.homeCity].name;
+  if (!w) { $("hnow").innerHTML = `<div class="mut" style="font-size:22px">Loading weather for ${esc(name)}</div>`; $("hhours").innerHTML = ""; return; }
+  const i0 = nowIndex(w), { lo, hi } = hiLo(w.hourly, today()); let k = kind(w.current.weather_code)[0]; if (k === "sun" && !w.current.is_day) k = "moon";
+  $("hnow").innerHTML = `${icon(k, 88)}<div class="t">${r(w.current.temperature_2m)}°</div><div><div style="font-size:26px;line-height:32px;font-weight:500">${esc(headline(w, i0))}</div><div style="margin-top:6px;font-size:20px;line-height:28px" class="mut">${esc(name)}${hi ? ` · <span class="warm">High ${r(hi.v)}° at ${hour(hi.t)}</span> · <span class="ice">Low ${r(lo.v)}° at ${hour(lo.t)}</span>` : ""}</div></div>`;
+  const T = w.hourly.temperature_2m.slice(i0, i0 + 12); T[0] = w.current.temperature_2m; const a = Math.min(...T), b = Math.max(...T), span = Math.max(6, b - a), x = (i) => 29 + i * 58.33, y = (v) => +(92 - (v - a) / span * 64).toFixed(1), top = T.indexOf(b);
+  $("hhours").innerHTML = `<svg aria-hidden="true" width="700" height="108" viewBox="0 0 700 108" style="display:block"><path d="M${T.map((v, i) => x(i).toFixed(1) + " " + y(v)).join("L")}" fill="none" stroke="#8FD6F2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${top ? `<circle cx="${x(top)}" cy="${y(b)}" r="6" fill="#FFB27A"/>` : ""}<circle cx="29" cy="${y(T[0])}" r="7" fill="#EAF2F5"/></svg><div class="hours">${T.map((v, i) => { const t = w.hourly.time[i0 + i], h = +t.slice(11, 13); return `<div><b>${r(v)}°</b><i>${r(w.hourly.precipitation_probability[i0 + i])}%</i><span>${i === 0 ? "Now" : hour(t, h % 12 !== 0 && i !== 1)}</span></div>`; }).join("")}</div>`;
+}
+function drawWx() {
+  const w = S.wx[S.city], seg = `<div class="seg" role="group" aria-label="City">${Object.entries(CONFIG.cities).map(([k, c]) => `<button type="button" data-city="${k}" aria-pressed="${k === S.city}">${esc(c.name)}</button>`).join("")}</div>`;
+  if (!w) { $("weather").innerHTML = `<div class="row"><h1 class="title">${esc(CONFIG.cities[S.city].name)}</h1>${seg}</div><p class="mut" style="margin-top:20px;font-size:20px">Loading weather</p>`; return; }
+  const h = w.hourly, c = w.current, day = today(), i0 = nowIndex(w), di = Math.max(0, w.daily.time.indexOf(day)); let k = kind(c.weather_code)[0]; if (k === "sun" && !c.is_day) k = "moon";
+  const facts = [["Wind", `${r(c.wind_speed_10m)} mph ${compass(c.wind_direction_10m)}`], ["Humidity", r(c.relative_humidity_2m) + "%"], ["Sunrise", clock(w.daily.sunrise[di])], ["Sunset", clock(w.daily.sunset[di])]];
+  const idx = h.time.map((t, i) => [t, i]).filter(([t]) => t.startsWith(day)).map(([, i]) => i), T = idx.map((i) => h.temperature_2m[i]);
+  let svg = "";
+  if (T.length > 1) {
+    const { lo, hi } = hiLo(h, day), span = Math.max(8, hi.v - lo.v), X = (i) => +(24 + i * 1144 / 23).toFixed(1), Y = (v) => +(108 - (v - lo.v) / span * 70).toFixed(1), at = (t) => +t.slice(11, 13);
+    const anc = (px) => (px < 110 ? "start" : px > 1080 ? "end" : "middle"), nx = 24 + mins(local()) / 60 * 1144 / 23, nxc = Math.min(nx, 1168), end = nxc > 1080;
+    const lab = (o, txt, col, dy) => `<circle cx="${X(at(o.t))}" cy="${Y(o.v)}" r="6" fill="${col}"/><text x="${X(at(o.t))}" y="${Y(o.v) + dy}" text-anchor="${anc(X(at(o.t)))}" font-size="18" font-weight="500" fill="${col}">${txt} ${r(o.v)}° at ${hour(o.t)}</text>`;
+    svg = `<svg role="img" aria-label="Temperature and rain chance today" width="1192" height="212" viewBox="0 0 1192 212" style="display:block;margin-top:16px"><g font-family="Geist,sans-serif">${idx.map((i, n) => { const v = (h.precipitation_probability[i] ?? 0) * .4; return `<rect x="${X(n) - 17}" y="${180 - v}" width="34" height="${v}" rx="${Math.min(4, v / 2)}" fill="#234557"/>`; }).join("")}<path d="M${nxc} 128V180" stroke="#EAF2F5" stroke-width="2"/><text x="${nxc + (end ? -8 : 8)}" y="140" text-anchor="${end ? "end" : "start"}" font-size="16" font-weight="500" fill="#EAF2F5">Now</text><path d="M${T.map((v, i) => X(i) + " " + Y(v)).join("L")}" fill="none" stroke="#8FD6F2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${lab(lo, "Low", "#8FD6F2", 26)}${lab(hi, "High", "#FFB27A", -14)}${[0, 3, 6, 9, 12, 15, 18, 21].map((n) => `<text x="${X(n)}" y="204" text-anchor="${n ? "middle" : "start"}" font-size="16" fill="#93A7B3">${n % 12 || 12} ${n < 12 ? "AM" : "PM"}</text>`).join("")}</g></svg>`;
+  }
+  const days = w.daily.time.map((d, i) => ({ d, i, ...hiLo(h, d) })).filter((x) => x.d >= day && x.hi).slice(0, 7);
+  const mn = Math.min(...days.map((x) => x.lo.v)) - 2, mx = Math.max(...days.map((x) => x.hi.v)) + 2;
+  const rows = days.map((x) => { const kd = kind(w.daily.weather_code[x.i])[0]; return `<div class="day"><div style="font-weight:500">${x.d === day ? "Today" : dfmt(x.d, { weekday: "long" })}</div>${icon(kd, 28, kd === "sun" ? "var(--warm)" : "var(--ink)")}<div class="ice" style="font-size:18px">${r(w.daily.precipitation_probability_max[x.i])}% ${kd === "snow" ? "snow" : "rain"}</div><div><b style="font-weight:500">${r(x.lo.v)}°</b> <small>at ${hour(x.lo.t)}</small></div><div class="bar"><i style="left:${(x.lo.v - mn) / (mx - mn) * 100}%;width:${(x.hi.v - x.lo.v) / (mx - mn) * 100}%"></i></div><div><b class="warm" style="font-weight:500">${r(x.hi.v)}°</b> <small>at ${hour(x.hi.t)}</small></div></div>`; }).join("");
+  $("weather").innerHTML = `<div class="row"><div class="now" style="gap:20px">${icon(k, 72)}<div class="t">${r(c.temperature_2m)}°</div><div><h1 style="font-size:24px;line-height:32px;font-weight:500">${esc(CONFIG.cities[S.city].name)}</h1><div class="mut" style="font-size:20px;line-height:28px">${esc(headline(w, i0))} · feels like ${r(c.apparent_temperature)}°</div></div></div><div style="display:flex;gap:30px;align-items:center">${facts.map(([a, b]) => `<div class="fact"><span>${a}</span><b>${b}</b></div>`).join("")}</div></div>${svg}<div class="row" style="margin:6px 0 8px"><h2 class="mut" style="font-size:20px;font-weight:500">This week</h2>${seg}</div>${rows}`;
+}
+
+/* ---------- ski ---------- */
+async function loadSki() {
+  await Promise.allSettled(Object.entries(CONFIG.mountains).flatMap(([k, m]) => {
+    const s = (S.ski[k] = S.ski[k] || {}), n = m.elev.length, rep = (v) => Array(n).fill(v).join(",");
+    return [
+      getJSON(`${OM}&latitude=${rep(m.lat)}&longitude=${rep(m.lon)}&elevation=${m.elev.map((e) => Math.round(e[1] / 3.28084)).join(",")}&forecast_days=7&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day&hourly=freezing_level_height&daily=snowfall_sum`).then((j) => { s.wx = Array.isArray(j) ? j : [j]; S.ok = Date.now(); }),
+      getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams }; })
+    ];
+  }));
+  store.set("ski", S.ski); safe(drawSki); cams.forEach((c) => c.sync());
+}
+const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); };
+const SHAPE = {
+  bachelor: { top: 40, ridge: "M0 300L70 262L150 232L230 196L300 150L352 84L388 40L424 78L470 132L540 178L620 226L704 270V300z", snow: "M300 150L352 84L388 40L424 78L470 132L436 122L410 142L384 116L356 146L330 134z", pts: [[388, 40], [310, 139], [96, 252]] },
+  willamette: { top: 66, ridge: "M0 300L90 268L170 224L250 170L316 104L356 66L404 88L470 146L560 206L640 250L704 274V300z", snow: "M250 170L316 104L356 66L404 88L470 146L520 180L430 168L380 186L330 166L290 184z", pts: [[356, 66], [254, 166], [110, 258]] }
+};
+function drawSki() {
+  const m = CONFIG.mountains[S.mtn], s = S.ski[S.mtn] || {}, sh = SHAPE[S.mtn], rep = s.rep?.snow_report, notes = [];
+  $("skname").textContent = m.name;
+  $("skseg").innerHTML = Object.entries(CONFIG.mountains).map(([k, x]) => `<button type="button" data-mtn="${k}" aria-pressed="${k === S.mtn}">${esc(x.name)}</button>`).join("");
+  const lifts = (s.rep?.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || "")));
+  if (lifts.length) { const o = lifts.filter((l) => /^open/i.test(l.status || "")).length; notes.push(o ? `${o} of ${lifts.length} lifts open` : "Lifts closed"); }
+  let fl = null;
+  if (s.wx) { const w = s.wx[0], i = Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(local().slice(0, 13)))), v = w.hourly.freezing_level_height[i]; if (v != null) { fl = /ft/.test(w.hourly_units?.freezing_level_height || "") ? v : v * 3.28084; notes.push(`Freezing level ${Math.max(0, Math.round(fl / 100) * 100).toLocaleString()} ft`); } }
+  $("sknote").textContent = notes.join(" · ");
+  const hiE = m.elev[0][1], loE = m.elev[m.elev.length - 1][1]; let line = "";
+  if (fl != null && fl > loE && fl < hiE) { const y = 258 - (fl - loE) / (hiE - loE) * (258 - sh.top); line = `<path d="M0 ${y}H704" stroke="#FFB27A" stroke-width="2" stroke-dasharray="6 7"/><text x="704" y="${y - 10}" text-anchor="end" font-size="17" font-weight="500" fill="#FFB27A">Freezing level</text>`; }
+  const pts = m.elev.map(([n], i) => { const [x, y] = sh.pts[i]; return `<circle cx="${x}" cy="${y}" r="6" fill="#8FD6F2"/><text x="${i ? x - 16 : x + 16}" y="${i ? y - 4 : y + 2}" text-anchor="${i ? "end" : "start"}" font-size="17" font-weight="500" fill="#EAF2F5">${esc(n)}</text>`; }).join("");
+  const cards = m.elev.map(([n, ft], i) => { const c = s.wx?.[i]?.current; return `<div><span><b>${esc(n)}</b> ${ft.toLocaleString()} ft</span><strong>${c ? r(c.temperature_2m) + "°" : "–"}</strong>${c ? `Wind ${compass(c.wind_direction_10m)} ${r(c.wind_speed_10m)}, gusts ${r(c.wind_gusts_10m)}` : "Loading"}</div>`; }).join("");
+  const d = s.wx?.[0]?.daily, max = d ? Math.max(4, ...d.snowfall_sum.map((v) => v || 0)) : 4;
+  const bars = d ? d.time.map((t, i) => { const v = d.snowfall_sum[i] || 0; return `<div><b>${inch(v)}</b><i style="height:${v < .05 ? 3 : Math.max(5, Math.round(v / max * 60))}px;${v < .05 ? "background:var(--line)" : ""}"></i>${t === today() ? "Today" : dfmt(t, { weekday: "short" })}</div>`; }).join("") : "";
+  $("skleft").innerHTML = `<svg role="img" aria-label="Conditions by elevation" width="704" height="300" viewBox="0 0 704 300" style="display:block;margin-top:14px"><g font-family="Geist,sans-serif"><path d="${sh.ridge}" fill="#1B2D38"/><path d="${sh.snow}" fill="#DCE7ED"/>${line}${pts}</g></svg><div class="elevs">${cards}</div><h2 class="sh">New snow forecast at the summit</h2><div class="bars">${bars}</div>`;
+  const c = rep?.computed || {}, h24 = c["24_hour"], h48 = c["48_hour"] == null ? h24 : Math.max(c["48_hour"], h24 || 0);
+  let when = ""; if (rep?.date) { const t = rep.date.replace(" ", "T"), dd = t.slice(0, 10); when = ` · reported ${dd === today() ? "today" : dfmt(dd, { weekday: "long" })} at ${clock(t)}`; }
+  $("sktot").innerHTML = `<h2 class="sh">Snow so far<span style="font-weight:400">${when}</span></h2><div class="tot">${[["24 hours", h24], ["48 hours", h48], ["7 days", c["7_day"]], ["Base depth", rep?.base_depth]].map(([a, b]) => `<div>${a}<b>${inch(b)}</b></div>`).join("")}</div>`;
+}
+
+/* ---------- webcams: live video when it works, a fresh photo when it doesn't ---------- */
+function daylight() {
+  const w = S.wx.bend || S.wx.eugene; if (!w) return true;
+  const i = w.daily.time.indexOf(today()); if (i < 0) return true;
+  const n = mins(local()); return n > mins(w.daily.sunrise[i]) - 40 && n < mins(w.daily.sunset[i]) + 40;
+}
+class Camera {
+  constructor(el, mtn, screen) {
+    this.mtn = mtn; this.screen = screen; this.i = 0; this.bad = {}; this.photoAt = null;
+    el.innerHTML = `<div class="cam"><div class="off">Loading camera</div><img alt="" hidden></div><div class="capt"><div><b></b><span></span></div><div class="dots"></div></div>`;
+    this.box = el.querySelector(".cam"); this.off = el.querySelector(".off"); this.img = el.querySelector("img"); this.cap = el.querySelector(".capt b"); this.sub = el.querySelector(".capt span"); this.dots = el.querySelector(".dots");
+    this.img.onload = () => { if (this.img.naturalWidth <= 120) return this.nextPhoto(); this.img.hidden = false; this.photoAt = local(); this.label(); };
+    this.img.onerror = () => this.nextPhoto();
+    this.dots.onclick = (e) => { const b = e.target.closest("button"); if (b) this.show(+b.dataset.i); };
+    swipe(this.box, (d) => this.show((this.i + d + this.list().length) % this.list().length), true);
+    this.show(0);
+  }
+  list() {
+    const feed = S.ski[this.mtn]?.rep?.webcams, has = Array.isArray(feed) && feed.length;
+    return CONFIG.mountains[this.mtn].cams.map((c) => { if (!c.feed || !has) return c; const f = feed.find((x) => (x.name || "").toLowerCase() === c.feed); return f ? { ...c, yt: f.id } : null; }).filter(Boolean);
+  }
+  get cam() { const l = this.list(); return l[Math.min(this.i, l.length - 1)]; }
+  use(m) { this.mtn = m; this.show(0); }
+  show(i) { this.stop(); this.i = i; this.img.hidden = true; this.photoAt = null; this.off.textContent = "Loading camera"; this.dots.innerHTML = this.list().map((c, n) => `<button type="button" data-i="${n}" aria-label="Show ${esc(c.name)}" ${n === i ? 'aria-current="true"' : ""}><i></i></button>`).join(""); this.photo(); this.sync(); }
+  photo() {
+    const c = this.cam, t = Math.floor(Date.now() / (CONFIG.photoMinutes * 6e4)); this.srcs = [];
+    if (c.mtn) this.srcs.push(`https://api.mtbachelor.com/api/v1/cams/mtn/${c.mtn}?t=${t}`);
+    if (c.yt) this.srcs.push(`https://i.ytimg.com/vi/${c.yt}/maxresdefault_live.jpg?t=${t}`, `https://i.ytimg.com/vi/${c.yt}/hqdefault_live.jpg?t=${t}`);
+    if (c.img) this.srcs.push(`${c.img}?rand=${t}`);
+    this.img.alt = c.name + " webcam"; this.nextPhoto();
+  }
+  nextPhoto() { const u = this.srcs.shift(); if (u) this.img.src = u; else if (!this.photoAt) { this.img.hidden = true; this.off.textContent = "Camera offline"; this.label(); } }
+  label() { const c = this.cam; this.cap.textContent = c.name; this.sub.textContent = (this.playing ? "Live" : this.photoAt ? "Photo from " + clock(this.photoAt) : CONFIG.mountains[this.mtn].name) + (this.playing || !this.photoAt ? " · " + c.where : ""); }
+  /* play only the camera someone can see */
+  sync() {
+    const c = this.cam, want = S.live && c.yt && S.screen === this.screen && !document.hidden && daylight() && !(this.bad[c.yt] > Date.now()) && location.protocol !== "file:";
+    if (want && !this.fr) this.start(c.yt); else if (!want && this.fr) this.stop(); this.label();
+  }
+  start(id) {
+    const f = document.createElement("iframe"); f.title = this.cam.name + " live video"; f.allow = "autoplay; encrypted-media"; f.tabIndex = -1; f.referrerPolicy = "strict-origin-when-cross-origin";
+    f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+    f.onload = () => { this.ping = setInterval(() => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "https://www.youtube-nocookie.com"); } catch (e) {} }, 1000); };
+    this.fr = f; this.vid = id; this.box.appendChild(f); this.patience(30);
+  }
+  patience(s) { clearTimeout(this.wait); this.wait = setTimeout(() => this.fail(), s * 1000); }
+  fail() { if (!this.fr) return; this.bad[this.vid] = Date.now() + 15 * 6e4; this.stop(); this.photo(); }
+  stop() { clearTimeout(this.wait); clearInterval(this.ping); if (this.fr) { this.fr.remove(); this.fr = null; } this.playing = false; if (this.cap) this.label(); }
+  message(d) {
+    if (d.event === "onError") return this.fail();
+    const st = d.event === "onStateChange" ? d.info : d.info?.playerState; if (st == null) return;
+    clearInterval(this.ping);
+    if (st === 1) { clearTimeout(this.wait); this.wait = null; this.playing = true; this.fr.classList.add("on"); this.label(); }
+    else if (st === 0) this.fail(); else if (this.playing && !this.wait) this.patience(30);
+  }
+}
+addEventListener("message", (e) => {
+  if (e.origin !== "https://www.youtube-nocookie.com") return;
+  const c = cams.find((x) => x.fr && x.fr.contentWindow === e.source); if (!c) return;
+  try { c.message(typeof e.data === "string" ? JSON.parse(e.data) : e.data); } catch (err) {}
+});
+
+/* ---------- calendar ---------- */
+const TINT = [["#17445A", "#D6F1FC"], ["#1F5B4F", "#D8F5EC"], ["#3B3F66", "#E2E5FF"], ["#22303A", "#EAF2F5"], ["#5A2F45", "#FFDDEA"]], HW = ["#5A3A22", "#FFE3CB"];
+function demoCal() {
+  const d = today(), e = (n, a, b, t, c) => ({ t, s: `${addDays(d, n)}T${a}`, e: `${addDays(d, n)}T${b}`, c }), h = (n, t, k) => ({ t, s: addDays(d, n), e: addDays(d, n + 1), a: 1, c: "Homework", h: 1, k });
+  return { demo: true, events: [e(0, "09:00", "10:30", "Erg workout", "Rowing"), e(0, "15:00", "17:00", "Work on the frame", "Me"), e(0, "18:30", "20:00", "Family dinner", "Family"), h(0, "Problem set", "Math"), h(0, "Reading response", "English"), h(0, "Lab write-up", "Science"), e(1, "09:00", "15:30", "Ski day", "Ski"), e(2, "09:00", "10:30", "Erg workout", "Rowing"), e(2, "10:00", "11:00", "Dentist", "Me"), h(3, "Essay draft", "English"), e(4, "16:00", "17:30", "Lift session", "Rowing"), h(5, "Vocab quiz", "Spanish"), h(5, "Problem set", "Math"), h(5, "Map project", "History")] };
+}
+async function loadCal() {
+  if (DEMO) { S.cal = demoCal(); drawCal(); return; }
+  const u = store.get("calUrl", ""); if (!u) { S.cal = null; drawCal(); return; }
+  try {
+    const url = new URL(u); url.searchParams.set("from", addDays(today().slice(0, 8) + "01", -7)); url.searchParams.set("to", addDays(today(), 45));
+    const j = await getJSON(url.href); if (j.error) throw new Error(j.error); if (!Array.isArray(j.events)) throw new Error("No events in the reply");
+    S.cal = { events: j.events }; S.calErr = ""; store.set("cal", S.cal);
+  } catch (e) { S.calErr = String(e.message || e); }
+  drawCal();
+}
+/* an event covers a day if it overlaps it; all-day events end on the morning after */
+const on = (e, day) => { const a = e.s.slice(0, 10), b = e.e.slice(0, 10); if (e.a) return a <= day && (day < b || a === day); return a === day || (a < day && (day < b || (day === b && e.e.slice(11) > "00:00"))); };
+const dayEvents = (day) => (S.cal?.events || []).filter((e) => on(e, day)).sort((x, y) => (y.a || 0) - (x.a || 0) || (x.s < y.s ? -1 : 1));
+function tint(e) { if (e.h) return HW; const names = [...new Set((S.cal?.events || []).filter((x) => !x.h).map((x) => x.c))].sort(); return TINT[Math.max(0, names.indexOf(e.c)) % TINT.length]; }
+const colors = (e) => { const [b, f] = tint(e); return `background:${b};color:${f}`; };
+function drawCal() { safe(drawToday); safe(drawCalendar); }
+function drawToday() {
+  const box = $("today");
+  if (!S.cal) { box.innerHTML = `<h2 class="lh ice">Today</h2><p class="mut" style="font-size:20px;line-height:28px;margin:6px 0 16px">${S.calErr ? "Couldn’t reach your calendar. It will keep trying." : "Your calendar isn’t connected yet."}</p><button type="button" class="btn" data-set>${S.calErr ? "Check the link" : "Connect calendar"}</button>`; return; }
+  const day = today(), now = local(), all = dayEvents(day), ev = all.filter((e) => !e.h), hw = all.filter((e) => e.h), MAX = 7;
+  let ne = ev.length, nh = hw.length; if (ne + nh > MAX) { ne = Math.min(ne, Math.max(4, MAX - nh)); nh = Math.min(nh, MAX - ne); }
+  const cut = (a, n, f) => (a.length <= n ? a.map(f).join("") : a.slice(0, n - 1).map(f).join("") + `<button type="button" class="more" data-go="2">+${a.length - n + 1} more</button>`);
+  box.innerHTML = `<h2 class="lh ice">Today</h2>${ev.length ? cut(ev, ne, (e) => `<div class="li ev${!e.a && e.e < now ? " past" : ""}"><span class="m">${e.a || e.s.slice(0, 10) < day ? "All day" : clock(e.s)}</span><span class="n ell">${esc(e.t)}</span></div>`) : `<div class="li mut">Nothing on your calendar</div>`}${hw.length ? `<h2 class="lh hwh warm">Homework due today</h2>${cut(hw, nh, (e) => `<div class="li hw"><span class="n ell">${esc(e.t)}</span><span class="m ell" style="max-width:150px">${esc(e.k || "")}</span></div>`)}` : ""}`;
+}
+function drawCalendar() {
+  const wk = S.calView === "week", day = today(), days = Array.from({ length: 7 }, (_, i) => addDays(day, i));
+  const md = (d) => dfmt(d, { month: "short", day: "numeric" });
+  const head = `<div class="row"><h1 class="title">${wk ? `${md(day)} to ${md(days[6])}` : dfmt(day, { month: "long", year: "numeric" })}</h1><div class="seg" role="group" aria-label="Calendar view"><button type="button" data-view="week" aria-pressed="${wk}">Week</button><button type="button" data-view="month" aria-pressed="${!wk}">Month</button></div></div>`;
+  if (!S.cal) { $("calendar").innerHTML = head + `<div class="empty"><p class="mut">${S.calErr ? "Couldn’t reach your calendar. It will keep trying." : "Your calendar isn’t connected yet."}</p><button type="button" class="btn" data-set>${S.calErr ? "Check the link" : "Connect calendar"}</button></div>`; return; }
+  $("calendar").innerHTML = head + (wk ? week(days, day) : month(day));
+}
+function week(days, tod) {
+  const per = days.map(dayEvents), isAll = (e, d) => e.a || (e.s.slice(0, 10) < d && e.e.slice(0, 10) > d), alls = per.map((l, i) => l.filter((e) => isAll(e, days[i]))), timed = per.map((l, i) => l.filter((e) => !isAll(e, days[i])));
+  const nAll = Math.min(3, Math.max(0, ...alls.map((l) => l.length))), H = 582 - nAll * 30 - (nAll ? 6 : 0);
+  const st = (e, d) => (e.s.slice(0, 10) < d ? 0 : mins(e.s)), en = (e, d) => (e.e.slice(0, 10) > d ? 1440 : Math.max(mins(e.e), st(e, d) + 15));
+  let a = 8, b = 21; timed.forEach((l, i) => l.forEach((e) => { a = Math.min(a, Math.floor(st(e, days[i]) / 60)); b = Math.max(b, Math.min(24, Math.ceil(en(e, days[i]) / 60))); }));
+  const px = H / (b - a) / 60, step = b - a > 15 ? 2 : 1;
+  const heads = days.map((d) => `<div class="wh${d === tod ? " td" : ""}">${dfmt(d, { weekday: "short" })} <b>${+d.slice(8)}</b></div>`).join("");
+  const ad = nAll ? `<div class="wk" style="height:${nAll * 30 + 6}px"><div></div>${alls.map((l) => `<div style="padding:0 5px;min-width:0">${(l.length > nAll ? l.slice(0, nAll - 1) : l).map((e) => `<div class="chip ell" style="${colors(e)}">${esc(e.t)}</div>`).join("")}${l.length > nAll ? `<div class="chip mut">+${l.length - nAll + 1} more</div>` : ""}</div>`).join("")}</div>` : "";
+  let lines = ""; for (let h = a; h < b; h += step) lines += `<div class="hr" style="top:${(h - a) * 60 * px}px">${h % 12 || 12} ${h < 12 ? "AM" : "PM"}</div>`;
+  const cols = timed.map((l, i) => {
+    const d = days[i], lanes = [], items = l.map((e) => ({ e, s: st(e, d), f: en(e, d) })); let group = [], gEnd = -1; const done = (g) => { const n = Math.max(...g.map((x) => x.lane)) + 1; g.forEach((x) => (x.n = n)); };
+    items.forEach((x) => { if (x.s >= gEnd && group.length) { done(group); group = []; lanes.length = 0; } let k = lanes.findIndex((z) => z <= x.s); if (k < 0) k = lanes.length; lanes[k] = x.f; x.lane = k; gEnd = Math.max(group.length ? gEnd : -1, x.f); group.push(x); }); if (group.length) done(group);
+    return `<div class="col${d === tod ? " td" : ""}">${items.map((x) => { const hgt = Math.max(24, (x.f - x.s) * px - 4), w = 100 / x.n; return `<div class="evb" style="top:${(x.s - a * 60) * px + 2}px;height:${hgt}px;left:calc(${x.lane * w}% + 4px);width:calc(${w}% - 8px);${hgt < 34 ? "padding:2px 9px;white-space:nowrap;" : ""}${colors(x.e)}">${esc(x.e.t)}${hgt > 52 && x.n === 1 ? `<small>${clock(x.e.s, false)}</small>` : ""}</div>`; }).join("")}</div>`;
+  }).join("");
+  return `<div class="wk" style="margin-top:8px"><div></div>${heads}</div>${ad}<div style="position:relative;height:${H}px;overflow:hidden">${lines}<div class="wk" style="position:absolute;inset:0"><div></div>${cols}</div></div>`;
+}
+function month(tod) {
+  const first = tod.slice(0, 8) + "01", start = addDays(first, -D(first).getUTCDay()), last = addDays(addDays(first, 32).slice(0, 8) + "01", -1), n = Math.ceil((D(first).getUTCDay() + +last.slice(8)) / 7), h = Math.floor(592 / n), fit = Math.floor((h - 40) / 30);
+  let c = ""; for (let i = 0; i < n * 7; i++) { const d = addDays(start, i), out = d.slice(0, 7) !== tod.slice(0, 7), l = out ? [] : dayEvents(d), show = l.length > fit ? l.slice(0, fit - 1) : l; c += `<div class="cell${out ? " out" : ""}${d === tod ? " td" : ""}" style="height:${h}px"><span class="num">${+d.slice(8)}</span>${show.map((e) => `<div class="chip ell" style="${colors(e)}">${esc(e.t)}</div>`).join("")}${l.length > show.length ? `<div class="chip mut">+${l.length - show.length} more</div>` : ""}</div>`; }
+  return `<div class="mo" style="margin-top:14px">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => `<div class="mut" style="height:28px;padding-left:12px;font-size:17px">${x}</div>`).join("")}${c}</div>`;
+}
+
+/* ---------- moving around ---------- */
+const SCREENS = ["home", "weather", "calendar", "ski"];
+document.querySelector("nav").innerHTML = ["Home", "Weather", "Calendar", "Ski"].map((n, i) => `<button type="button" data-go="${i}">${n}</button>`).join("") + '<span id="stale"></span>';
+function go(i) {
+  S.screen = Math.max(0, Math.min(3, i)); $("pager").style.transform = `translateX(${-1280 * S.screen}px)`;
+  SCREENS.forEach((id, n) => { $(id).inert = n !== S.screen; }); document.querySelectorAll("nav button").forEach((b, n) => (n === S.screen ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  cams.forEach((c) => c.sync());
+}
+let swiped = 0;
+function swipe(el, fn, stop) {
+  let x = null, y = 0, id = null;
+  el.addEventListener("pointerdown", (e) => { if (stop) e.stopPropagation(); if (!e.isPrimary) return; x = e.clientX; y = e.clientY; id = e.pointerId; });
+  addEventListener("pointerup", (e) => { if (x == null || e.pointerId !== id) return; const dx = (e.clientX - x) / scale, dy = (e.clientY - y) / scale; x = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = Date.now(); fn(dx < 0 ? 1 : -1); } });
+  addEventListener("pointercancel", () => { x = null; });
+}
+let scale = 1;
+function fit() { scale = Math.min(innerWidth / 1280, innerHeight / 800) || 1; $("stage").style.transform = `translate(${(innerWidth - 1280 * scale) / 2}px,${(innerHeight - 800 * scale) / 2}px) scale(${scale})`; }
+addEventListener("resize", fit); fit();
+document.addEventListener("click", (e) => {
+  if (Date.now() - swiped < 350) { e.preventDefault(); e.stopPropagation(); return; }
+  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set]"); if (!b) return; const d = b.dataset;
+  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) { S.calView = d.view; store.set("calView", d.view); safe(drawCalendar); } else if ("set" in d) openSet();
+}, true);
+document.addEventListener("dragstart", (e) => e.preventDefault());
+
+/* ---------- settings (hold the clock) ---------- */
+let hold; const ck = $("clock");
+ck.addEventListener("pointerdown", () => { hold = setTimeout(openSet, 900); });
+["pointerup", "pointerleave", "pointercancel"].forEach((n) => ck.addEventListener(n, () => clearTimeout(hold)));
+ck.addEventListener("keydown", (e) => { if (e.key === "Enter") openSet(); });
+ck.addEventListener("contextmenu", (e) => e.preventDefault());
+function openSet() { $("calurl").value = store.get("calUrl", ""); $("livev").checked = S.live; $("setmsg").textContent = S.calErr ? "Last try failed: " + S.calErr : ""; $("set").hidden = false; }
+$("setx").onclick = () => { $("set").hidden = true; };
+const goodLink = (u) => !u || /^https:\/\/script\.google\.com\/.+/.test(u);
+$("set").firstElementChild.onsubmit = async (e) => {
+  e.preventDefault(); const u = $("calurl").value.trim();
+  if (!goodLink(u)) { $("setmsg").textContent = "That should start with https://script.google.com/"; return; }
+  store.set("calUrl", u); S.live = $("livev").checked; store.set("live", S.live); cams.forEach((c) => { c.bad = {}; c.sync(); });
+  $("setmsg").textContent = u ? "Checking your calendar" : ""; S.calErr = ""; await loadCal();
+  if (S.calErr) $("setmsg").textContent = "Couldn’t connect: " + S.calErr; else $("set").hidden = true;
+};
+/* the link can also arrive once after a #, which browsers never send to the website */
+{ const m = location.hash.match(/^#cal=(.+)$/); if (m) { const u = decodeURIComponent(m[1]); if (goodLink(u)) store.set("calUrl", u); history.replaceState(null, "", location.pathname + location.search); } }
+
+/* ---------- keep it fresh ---------- */
+function drawStale() { const m = Math.round((Date.now() - S.ok) / 6e4); $("stale").textContent = m >= 60 ? `Offline for ${m < 120 ? m + " minutes" : Math.floor(m / 60) + " hours"}` : ""; }
+let last = "";
+function tick() {
+  const n = local(); if (n === last) return; const newHour = n.slice(0, 13) !== last.slice(0, 13); last = n;
+  $("clock").textContent = clock(n, false); $("date").textContent = dfmt(n.slice(0, 10), { weekday: "long", month: "long", day: "numeric" });
+  safe(drawToday); drawStale(); if (newHour) { drawWeather(); safe(drawSki); safe(drawCalendar); }
+  if (n.endsWith("T04:00") && performance.now() > 36e5 && navigator.onLine) location.reload();
+}
+const cams = [], [homeEl, skiEl] = document.querySelectorAll("[data-camera]");
+cams.push(new Camera(homeEl, "bachelor", 0), new Camera(skiEl, S.mtn, 3)); const skiCam = cams[1];
+swipe($("pager"), (d) => go(S.screen + d));
+go(0); tick(); setInterval(tick, 1000); drawWeather(); safe(drawSki);
+loadWeather().then(() => cams.forEach((c) => c.sync())); loadSki(); loadCal();
+const every = (m, f) => setInterval(f, m * 6e4);
+every(CONFIG.weatherMinutes, () => { loadWeather(); loadSki(); }); every(CONFIG.calendarMinutes, loadCal);
+every(CONFIG.photoMinutes, () => cams.forEach((c) => { if (!c.playing) c.photo(); c.sync(); }));
+addEventListener("online", () => { loadWeather(); loadSki(); loadCal(); });
+document.addEventListener("visibilitychange", () => cams.forEach((c) => c.sync()));
+let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if ($("set").hidden) { go(0); setCity(CONFIG.homeCity); } }, CONFIG.homeAfterMinutes * 6e4); };
+addEventListener("pointerdown", wake, true); wake();
