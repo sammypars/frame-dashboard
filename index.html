@@ -10,15 +10,15 @@
 @font-face{font-family:Geist;src:url(fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--bg:#0A1014;--ink:#EAF2F5;--mut:#93A7B3;--ice:#8FD6F2;--warm:#FFB27A;--line:#22303A;--surf:#1B2932}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);overflow:clip}
 body{font-family:Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
 h1,h2,p{margin:0;font-weight:inherit}
 [hidden]{display:none!important}
-#stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:hidden;background:var(--bg)}
+#stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:clip;background:var(--bg)}
 #pager{display:flex;width:5120px;height:728px;transition:transform .28s ease-out;touch-action:pan-y}
-.screen{width:1280px;height:728px;flex:none;padding:30px 44px 0;overflow:hidden}
+.screen{width:1280px;height:728px;flex:none;padding:30px 44px 0;overflow:clip}
 nav{height:72px;display:flex;justify-content:center;align-items:center;gap:12px;position:relative}
 nav button{height:48px;padding:0 24px;border-radius:24px;font-size:18px;color:var(--mut)}
 nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500}
@@ -124,7 +124,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <div style="display:flex;gap:14px"><button class="btn" type="submit">Save</button><button type="button" id="setx" style="height:48px;padding:0 20px">Close</button></div>
 </form></div>
 </div>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

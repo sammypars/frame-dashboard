@@ -177,7 +177,7 @@ class Camera {
   label() { const c = this.cam; this.cap.textContent = c.name; this.sub.textContent = (this.playing ? "Live" : this.photoAt ? "Photo from " + clock(this.photoAt) : CONFIG.mountains[this.mtn].name) + (this.playing || !this.photoAt ? " · " + c.where : ""); }
   /* play only the camera someone can see */
   sync() {
-    const c = this.cam, want = S.live && c.yt && S.screen === this.screen && !document.hidden && daylight() && !(this.bad[c.yt] > Date.now()) && location.protocol !== "file:";
+    const c = this.cam, want = S.live && c.yt && S.screen === this.screen && !document.hidden && (c.night || daylight()) && !(this.bad[c.yt] > Date.now()) && location.protocol !== "file:";
     if (want && !this.fr) this.start(c.yt); else if (!want && this.fr) this.stop(); this.label();
   }
   start(id) {
@@ -193,7 +193,7 @@ class Camera {
     if (d.event === "onError") return this.fail();
     const st = d.event === "onStateChange" ? d.info : d.info?.playerState; if (st == null) return;
     clearInterval(this.ping);
-    if (st === 1) { clearTimeout(this.wait); this.wait = null; this.playing = true; this.fr.classList.add("on"); this.label(); }
+    if (st === 1) { clearTimeout(this.wait); this.wait = null; if (!this.playing) { this.playing = true; this.label(); /* YouTube shows its buttons for a few seconds first */ const f = this.fr; setTimeout(() => f.classList.add("on"), 5000); } }
     else if (st === 0) this.fail(); else if (this.playing && !this.wait) this.patience(30);
   }
 }
