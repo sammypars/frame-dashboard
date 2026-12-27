@@ -42,7 +42,7 @@ const icon = (k, s, c = "var(--ice)") => `<svg aria-hidden="true" width="${s}" h
 
 /* ---------- state ---------- */
 const S = {
-  screen: 0, city: CONFIG.homeCity, mtn: store.get("mtn", "bachelor"), calView: store.get("calView", "week"),
+  screen: 0, city: CONFIG.homeCity, mtn: store.get("mtn", "bachelor"), calView: store.get("calView", "week"), calOff: 0,
   wx: store.get("wx", {}), ski: store.get("ski", {}), cal: store.get("cal", null), calErr: "", live: store.get("live", true), ok: Date.now()
 };
 if (!CONFIG.mountains[S.mtn]) S.mtn = "bachelor";
@@ -223,19 +223,35 @@ function demoCal() {
   const d = today(), e = (n, a, b, t, c) => ({ t, s: `${addDays(d, n)}T${a}`, e: `${addDays(d, n)}T${b}`, c }), h = (n, t, k) => ({ t, s: addDays(d, n), e: addDays(d, n + 1), a: 1, c: "Homework", h: 1, k });
   return { demo: true, events: [e(0, "09:00", "10:30", "Erg workout", "Rowing"), e(0, "15:00", "17:00", "Work on the frame", "Me"), e(0, "18:30", "20:00", "Family dinner", "Family"), h(0, "Problem set", "Math"), h(0, "Reading response", "English"), h(0, "Lab write-up", "Science"), e(1, "09:00", "15:30", "Ski day", "Ski"), e(2, "09:00", "10:30", "Erg workout", "Rowing"), e(2, "10:00", "11:00", "Dentist", "Me"), h(3, "Essay draft", "English"), e(4, "16:00", "17:30", "Lift session", "Rowing"), h(5, "Vocab quiz", "Spanish"), h(5, "Problem set", "Math"), h(5, "Map project", "History")] };
 }
+async function getCal(u, from, to) {
+  const url = new URL(u); url.searchParams.set("from", from); url.searchParams.set("to", to);
+  const j = await getJSON(url.href, 120000); if (j.error) throw new Error(j.error); if (!Array.isArray(j.events)) throw new Error("No events in the reply");
+  return j.events;
+}
 async function loadCal() {
   if (DEMO) { S.cal = demoCal(); drawCal(); return; }
   const u = store.get("calUrl", ""); if (!u) { S.cal = null; drawCal(); return; }
   try {
-    const url = new URL(u); url.searchParams.set("from", addDays(today().slice(0, 8) + "01", -7)); url.searchParams.set("to", addDays(today(), 45));
-    const j = await getJSON(url.href, 120000); if (j.error) throw new Error(j.error); if (!Array.isArray(j.events)) throw new Error("No events in the reply");
-    S.cal = { events: j.events }; S.calErr = ""; store.set("cal", S.cal);
+    const from = addDays(today().slice(0, 8) + "01", -7), to = addDays(today(), 45);
+    S.cal = { events: await getCal(u, from, to), from, to }; S.calErr = ""; store.set("cal", S.cal);
   } catch (e) { S.calErr = String(e.message || e); console.warn("calendar: " + S.calErr); }
   drawCal();
 }
+/* months outside the usual range load when someone looks at them, one at a time */
+const inCal = (day) => !S.cal?.from || (day >= S.cal.from && day < S.cal.to), far = {}; let farRun = Promise.resolve();
+function needDays(days) {
+  if (DEMO || !S.cal) return;
+  [...new Set(days.filter((d) => !inCal(d)).map((d) => d.slice(0, 7)))].forEach((m) => {
+    const f = (far[m] = far[m] || { at: 0 }); if (f.busy || Date.now() - f.at < (f.err ? 5e3 : 18e5)) return;
+    f.busy = true; farRun = farRun.then(async () => {
+      try { f.events = await getCal(store.get("calUrl", ""), m + "-01", addDays(m + "-01", 32).slice(0, 8) + "01"); f.err = ""; } catch (e) { f.err = String(e.message || e); console.warn("calendar: " + f.err); }
+      f.busy = false; f.at = Date.now(); paintCalendar();
+    });
+  });
+}
 /* an event covers a day if it overlaps it; all-day events end on the morning after */
 const on = (e, day) => { const a = e.s.slice(0, 10), b = e.e.slice(0, 10); if (e.a) return a <= day && (day < b || a === day); return a === day || (a < day && (day < b || (day === b && e.e.slice(11) > "00:00"))); };
-const dayEvents = (day) => (S.cal?.events || []).filter((e) => on(e, day)).sort((x, y) => (y.a || 0) - (x.a || 0) || (x.s < y.s ? -1 : 1));
+const dayEvents = (day) => ((inCal(day) ? S.cal?.events : far[day.slice(0, 7)]?.events) || []).filter((e) => on(e, day)).sort((x, y) => (y.a || 0) - (x.a || 0) || (x.s < y.s ? -1 : 1));
 function tint(e) { if (e.h) return HW; const names = [...new Set((S.cal?.events || []).filter((x) => !x.h).map((x) => x.c))].sort(); return TINT[Math.max(0, names.indexOf(e.c)) % TINT.length]; }
 const colors = (e) => { const [b, f] = tint(e); return `background:${b};color:${f}`; };
 function drawCal() { safe(drawToday); safe(drawCalendar); }
@@ -247,12 +263,32 @@ function drawToday() {
   const cut = (a, n, f) => (a.length <= n ? a.map(f).join("") : a.slice(0, n - 1).map(f).join("") + `<button type="button" class="more" data-go="2">+${a.length - n + 1} more</button>`);
   box.innerHTML = `<h2 class="lh ice">Today</h2>${ev.length ? cut(ev, ne, (e) => `<div class="li ev${!e.a && e.e < now ? " past" : ""}"><span class="m">${e.a || e.s.slice(0, 10) < day ? "All day" : clock(e.s)}</span><span class="n ell">${esc(e.t)}</span></div>`) : `<div class="li mut">Nothing on your calendar</div>`}${hw.length ? `<h2 class="lh hwh warm">Homework due today</h2>${cut(hw, nh, (e) => `<div class="li hw"><span class="n ell">${esc(e.t)}</span><span class="m ell" style="max-width:150px">${esc(e.k || "")}</span></div>`)}` : ""}`;
 }
+const addMonths = (day, n) => { const d = D(day.slice(0, 8) + "01"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+/* the days on screen, off = weeks or months away from now */
+function calDays(off) {
+  if (S.calView === "week") { const a = addDays(today(), 7 * off); return Array.from({ length: 7 }, (_, i) => addDays(a, i)); }
+  const a = addMonths(today(), off), n = Math.round((D(addMonths(a, 1)) - D(a)) / 864e5); return Array.from({ length: n }, (_, i) => addDays(a, i));
+}
+function calMove(n) { S.calOff = n === "0" ? 0 : Math.max(-104, Math.min(104, S.calOff + +n)); safe(drawCalendar); }
+function setCalView(v) {
+  if (v !== S.calView) { /* stay near the same dates */
+    const a = calDays(S.calOff)[0], t = today();
+    S.calOff = !S.calOff ? 0 : v === "month" ? (+a.slice(0, 4) - +t.slice(0, 4)) * 12 + +a.slice(5, 7) - +t.slice(5, 7) : Math.ceil((D(a) - D(t)) / 6048e5);
+  }
+  S.calView = v; store.set("calView", v); safe(drawCalendar);
+}
 function drawCalendar() {
-  const wk = S.calView === "week", day = today(), days = Array.from({ length: 7 }, (_, i) => addDays(day, i));
-  const md = (d) => dfmt(d, { month: "short", day: "numeric" });
-  const head = `<div class="row"><h1 class="title">${wk ? `${md(day)} to ${md(days[6])}` : dfmt(day, { month: "long", year: "numeric" })}</h1><div class="seg" role="group" aria-label="Calendar view"><button type="button" data-view="week" aria-pressed="${wk}">Week</button><button type="button" data-view="month" aria-pressed="${!wk}">Month</button></div></div>`;
+  const days = calDays(S.calOff); needDays(days); if (S.calOff) needDays(calDays(S.calOff + Math.sign(S.calOff))); /* get the next one ready */
+  paintCalendar();
+}
+function paintCalendar() {
+  const wk = S.calView === "week", tod = today(), days = calDays(S.calOff), w = wk ? "week" : "month", md = (d) => dfmt(d, { month: "short", day: "numeric" });
+  const wait = days.filter((d) => !inCal(d)).map((d) => far[d.slice(0, 7)] || {}), note = !S.cal ? "" : wait.some((f) => f.busy && !f.events) ? "Loading" : wait.some((f) => f.err && !f.events) ? "Couldn’t load these days" : "";
+  const arrow = (n, label, d) => `<button type="button" class="arr" data-cal="${n}" aria-label="${label}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>`;
+  const nav = `<button type="button" class="tdy" data-cal="0" ${S.calOff ? "" : 'style="visibility:hidden"'}>Today</button>${arrow(-1, "Previous " + w, "M15 5l-7 7 7 7")}${arrow(1, "Next " + w, "M9 5l7 7-7 7")}`;
+  const head = `<div class="row"><h1 class="title">${wk ? `${md(days[0])} to ${md(days[6])}` : dfmt(days[0], { month: "long", year: "numeric" })}${note ? `<span class="mut" style="margin-left:18px;font-size:18px;letter-spacing:0;font-weight:400">${note}</span>` : ""}</h1><div class="row" style="gap:12px">${S.cal ? nav : ""}<div class="seg" style="margin-left:8px" role="group" aria-label="Calendar view"><button type="button" data-view="week" aria-pressed="${wk}">Week</button><button type="button" data-view="month" aria-pressed="${!wk}">Month</button></div></div></div>`;
   if (!S.cal) { $("calendar").innerHTML = head + `<div class="empty"><p class="mut">${S.calErr ? "Couldn’t reach your calendar. It will keep trying." : "Your calendar isn’t connected yet."}</p><button type="button" class="btn" data-set>${S.calErr ? "Check the link" : "Connect calendar"}</button></div>`; return; }
-  $("calendar").innerHTML = head + (wk ? week(days, day) : month(day));
+  $("calendar").innerHTML = head + (wk ? week(days, tod) : month(days[0], tod));
 }
 function week(days, tod) {
   const per = days.map(dayEvents), isAll = (e, d) => e.a || (e.s.slice(0, 10) < d && e.e.slice(0, 10) > d), alls = per.map((l, i) => l.filter((e) => isAll(e, days[i]))), timed = per.map((l, i) => l.filter((e) => !isAll(e, days[i])));
@@ -270,9 +306,9 @@ function week(days, tod) {
   }).join("");
   return `<div class="wk" style="margin-top:8px"><div></div>${heads}</div>${ad}<div style="position:relative;height:${H}px;overflow:hidden">${lines}<div class="wk" style="position:absolute;inset:0"><div></div>${cols}</div></div>`;
 }
-function month(tod) {
-  const first = tod.slice(0, 8) + "01", start = addDays(first, -D(first).getUTCDay()), last = addDays(addDays(first, 32).slice(0, 8) + "01", -1), n = Math.ceil((D(first).getUTCDay() + +last.slice(8)) / 7), h = Math.floor(592 / n), fit = Math.floor((h - 40) / 30);
-  let c = ""; for (let i = 0; i < n * 7; i++) { const d = addDays(start, i), out = d.slice(0, 7) !== tod.slice(0, 7), l = out ? [] : dayEvents(d), show = l.length > fit ? l.slice(0, fit - 1) : l; c += `<div class="cell${out ? " out" : ""}${d === tod ? " td" : ""}" style="height:${h}px"><span class="num">${+d.slice(8)}</span>${show.map((e) => `<div class="chip ell" style="${colors(e)}">${esc(e.t)}</div>`).join("")}${l.length > show.length ? `<div class="chip mut">+${l.length - show.length} more</div>` : ""}</div>`; }
+function month(first, tod) {
+  const start = addDays(first, -D(first).getUTCDay()), last = addDays(addDays(first, 32).slice(0, 8) + "01", -1), n = Math.ceil((D(first).getUTCDay() + +last.slice(8)) / 7), h = Math.floor(592 / n), fit = Math.floor((h - 40) / 30);
+  let c = ""; for (let i = 0; i < n * 7; i++) { const d = addDays(start, i), out = d.slice(0, 7) !== first.slice(0, 7), l = out ? [] : dayEvents(d), show = l.length > fit ? l.slice(0, fit - 1) : l; c += `<div class="cell${out ? " out" : ""}${d === tod ? " td" : ""}" style="height:${h}px"><span class="num">${+d.slice(8)}</span>${show.map((e) => `<div class="chip ell" style="${colors(e)}">${esc(e.t)}</div>`).join("")}${l.length > show.length ? `<div class="chip mut">+${l.length - show.length} more</div>` : ""}</div>`; }
   return `<div class="mo" style="margin-top:14px">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => `<div class="mut" style="height:28px;padding-left:12px;font-size:17px">${x}</div>`).join("")}${c}</div>`;
 }
 
@@ -296,8 +332,8 @@ function fit() { scale = Math.min(innerWidth / 1280, innerHeight / 800) || 1; $(
 addEventListener("resize", fit); fit();
 document.addEventListener("click", (e) => {
   if (Date.now() - swiped < 350) { e.preventDefault(); e.stopPropagation(); return; }
-  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam]"); if (!b) return; const d = b.dataset;
-  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) { S.calView = d.view; store.set("calView", d.view); safe(drawCalendar); } else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
+  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal]"); if (!b) return; const d = b.dataset;
+  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
 }, true);
 document.addEventListener("dragstart", (e) => e.preventDefault());
 
@@ -360,5 +396,5 @@ every(CONFIG.weatherMinutes, () => { loadWeather(); loadSki(); }); every(CONFIG.
 every(CONFIG.photoMinutes, () => { cams.forEach((c) => { if (!c.playing && !c.paused) c.photo(); c.sync(); }); if (camView === "all") camPhotos(); });
 addEventListener("online", () => { loadWeather(); loadSki(); loadCal(); });
 document.addEventListener("visibilitychange", () => cams.forEach((c) => c.sync()));
-let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if ($("set").hidden) { if (camView) showCams(""); go(0); setCity(CONFIG.homeCity); } }, CONFIG.homeAfterMinutes * 6e4); };
+let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if ($("set").hidden) { if (camView) showCams(""); if (S.calOff) calMove("0"); go(0); setCity(CONFIG.homeCity); } }, CONFIG.homeAfterMinutes * 6e4); };
 addEventListener("pointerdown", wake, true); wake();
