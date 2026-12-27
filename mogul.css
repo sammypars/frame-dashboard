@@ -3,7 +3,7 @@
 #mogul{position:absolute;left:-42px;top:-96px;width:84px;height:98px;cursor:pointer}
 #mogul>div,#mogul .mg{width:100%;height:100%}
 #mbub{position:absolute;padding:14px 22px;border-radius:24px 24px 24px 6px;background:var(--ink);color:var(--bg);font-size:27px;line-height:1.28;text-align:left;transform-origin:0 100%;animation:scPop .28s ease-out;overflow-wrap:anywhere}
-#mbub.sm{padding:10px 18px;font-size:21px}#mbub.q{background:var(--surf);color:var(--ink);font-size:23px}
+#mbub.long{font-size:22px}#mbub.sm{padding:10px 18px;font-size:21px}#mbub.q{background:var(--surf);color:var(--ink);font-size:23px}
 #mtimer{position:absolute;right:44px;top:740px;height:48px;padding:0 22px;border-radius:24px;background:var(--surf);font-size:20px;font-weight:500}#mtimer b{font-weight:500;color:var(--ice);margin-left:10px}
 
 /* poses */

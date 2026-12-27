@@ -15,23 +15,23 @@ The question was turned into text by a computer, so work out what was meant if a
 const CANT = "You can't change the calendar, send messages or control anything yet, so say so if asked.";
 const CAN = `You can start one timer on the frame, but you can't change the calendar, send messages or control anything else, so say so if asked.
 
-The frame can show an animation with some answers. To show one, end with a line that holds only a marker. The marker is never read aloud or shown. Use one only when the question is about exactly that, and otherwise leave it out:
-[scene: weather bend] the weather right now or in the next few hours. The place is bend, eugene or lowell
+The frame can show an animation with some answers. To show one, end with a line that holds only a marker. The marker is never read aloud or shown. Always use one when the question is mainly about one of these, however it is worded, and leave it out for anything else:
+[scene: weather bend] the weather now, today or in the next few days. The place is bend, eugene, lowell, bachelor or willamette. The last two are the ski areas, for their temperature, wind or sky
 [scene: day 2026-01-31] what is on the calendar for one day, up to two weeks ahead. Use that day's date
 [scene: homework] what homework is due
-[scene: snow bachelor] new snow or ski conditions now. The mountain is bachelor or willamette
+[scene: snow bachelor] how much new snow there is, or how the skiing is. The mountain is bachelor or willamette
 [scene: timer] how long is left on the timer. You can't see the time left, so say it's on the screen
 [timer: 600 Pasta] start a timer: the seconds, then a name of one to three words. A new timer replaces the old one
 [timer: off] stop the timer
-For a small question, such as the time, one event or whether to wear a jacket, just answer.`;
+For a small question, such as the time, one event or whether to wear a jacket, just answer. Keep the words under 200 characters, with or without an animation, so they fit in your speech bubble.`;
 
-const SCENES = { weather: /^(bend|eugene|lowell)$/, day: /^\d{4}-\d\d-\d\d$/, homework: /^$/, snow: /^(bachelor|willamette)$/, timer: /^$/ };
+const SCENES = { weather: /^(bend|eugene|lowell)$/, peak: /^(bachelor|willamette)$/, day: /^\d{4}-\d\d-\d\d$/, homework: /^$/, snow: /^(bachelor|willamette)$/, timer: /^$/ };
 /* Takes the marker lines off an answer and checks them. Anything unknown is dropped, so the words always work on their own. */
 export function unmark(raw, able = true) {
   const out = {};
   const text = raw.replace(/\[\s*(scene|timer)\s*:\s*([^\]\n]*)\]/gi, (_, what, rest) => {
     const [first, ...more] = rest.trim().split(/\s+/), arg = more.join(" "); if (!able) return "";
-    if (what.toLowerCase() === "scene") { const n = first.toLowerCase(), a = arg.toLowerCase(); if (Object.hasOwn(SCENES, n) && SCENES[n].test(a)) out.scene = { name: n, arg: a }; }
+    if (what.toLowerCase() === "scene") { const a = arg.toLowerCase(), n = /^weather$/i.test(first) && SCENES.peak.test(a) ? "peak" : first.toLowerCase(); /* ski areas have their own picture */ if (Object.hasOwn(SCENES, n) && SCENES[n].test(a)) out.scene = { name: n, arg: a }; }
     else if (/^off$/i.test(first)) out.timer = null;
     else if (/^\d+$/.test(first) && +first >= 1 && +first <= 86400) { out.timer = { seconds: +first, label: arg.slice(0, 30) || "Timer" }; out.scene = { name: "timer", arg: "" }; }
     return "";

@@ -17,22 +17,35 @@ const SCENES = (() => {
     return o;
   }
 
+  const strip = (list) => list.map(([a, b, c]) => `<div><div style="font-size:20px;line-height:26px;color:#C2D0D8">${esc(a)}</div><div style="font-size:40px;line-height:48px;font-weight:300">${b}</div><div style="font-size:18px;line-height:24px;color:#A6E0F7">${c}</div></div>`).join("");
   function weather(city, m) {
     const c = CONFIG.cities[city] ? city : CONFIG.homeCity, w = S.wx[c]; if (!w) return "";
-    const i0 = nowIndex(w), k = kind(w.current.weather_code)[0], day = !!w.current.is_day, { lo, hi } = hiLo(w.hourly, today());
+    const i0 = nowIndex(w), { lo, hi } = hiLo(w.hourly, today());
+    const hours = Array.from({ length: 6 }, (_, n) => i0 + n * 2).filter((i) => w.hourly.time[i]).map((i, n) => [n ? hour(w.hourly.time[i]) : "Now", r(n ? w.hourly.temperature_2m[i] : w.current.temperature_2m) + "°", r(w.hourly.precipitation_probability[i]) + "%"]);
+    return sky(w.current, headline(w, i0), CONFIG.cities[c].name, hours, m, hi ? `High ${r(hi.v)}°, low ${r(lo.v)}°.` : "");
+  }
+  /* weather at a ski area: the middle of the mountain is the big number, then the top, the base and the next days at the top */
+  function peak(mtn, m) {
+    const M = CONFIG.mountains[mtn], w = S.ski[mtn]?.wx, at = (i) => w?.[i]?.current; if (!M || !at(0) || !at(1) || !at(2)) return "";
+    const d = w[0].daily, i0 = Math.max(0, d.time.indexOf(today())), spot = (i) => [M.elev[i][0], r(at(i).temperature_2m) + "°", `Gusts ${r(at(i).wind_gusts_10m)}`];
+    const days = d.time.slice(i0, i0 + 4).map((t, n) => [n ? dfmt(t, { weekday: "short" }) : "Today", r(d.temperature_2m_max[i0 + n]) + "°", `${inch(d.snowfall_sum[i0 + n])} snow`]);
+    return sky(at(1), kind(at(1).weather_code)[1], `${M.name}, ${M.elev[1][0]}`, [spot(0), spot(2), ...days], m, "");
+  }
+  /* cur = the weather now, cols = the row along the bottom */
+  function sky(cur, title, place, cols, m, or) {
+    const k = kind(cur.weather_code)[0], day = !!cur.is_day;
     const wet = k === "rain" || k === "snow", grey = wet || k === "cloud" || k === "fog";
     const L = !day ? ["#0D1722", "#182836", "#9DB2BF", "#1D303D"] : k === "rain" ? ["#121D27", "#1D2E3C", "#2B4152", "#233A3F"] : k === "sun" || k === "part" ? ["#1D3A50", "#30536C", "#EAF2F5", "#2D5360"] : ["#142430", "#22394A", "#DCE9EF", "#2B4557"];
     const svg = (inner) => `<svg class="ab" style="left:0;top:0" width="1280" height="800" viewBox="0 0 1280 800" aria-hidden="true">${inner}</svg>`;
     const light = grey ? "" : day ? '<circle cx="980" cy="230" r="74" fill="#FFCF8F"/><g stroke="#FFB27A" stroke-width="8" stroke-linecap="round"><path d="M980 132V108M1078 230h24M1049 161l17-17M1049 299l17 17M911 161l-17-17"/></g>' : '<path d="M1010 140a80 80 0 1 0 74 112a66 66 0 0 1-74-112z" fill="#DCE9EF"/><g fill="#A9BBC5"><circle cx="720" cy="130" r="3"/><circle cx="830" cy="90" r="2.500"/><circle cx="1150" cy="150" r="3"/><circle cx="1200" cy="300" r="2.500"/><circle cx="660" cy="240" r="2.500"/></g>';
     const clouds = grey || k === "part" ? `<g transform="translate(640 112)"><path d="M70 150a50 50 0 0 1 4-100a84 84 0 0 1 156-14a62 62 0 0 1 98 44a36 36 0 0 1-4 70z" fill="${day ? "#3A5468" : "#2A3D4C"}"/>${grey ? `<path d="M370 170a38 38 0 0 1 2-76a66 66 0 0 1 124-10a46 46 0 0 1 74 34a27 27 0 0 1-4 52z" fill="${day ? "#324A5C" : "#243542"}"/>` : ""}</g>` : "";
-    const hours = Array.from({ length: 6 }, (_, n) => i0 + n * 2).filter((i) => w.hourly.time[i]).map((i, n) => `<div><div style="font-size:20px;line-height:26px;color:#C2D0D8">${n ? hour(w.hourly.time[i]) : "Now"}</div><div style="font-size:40px;line-height:48px;font-weight:300">${r(n ? w.hourly.temperature_2m[i] : w.current.temperature_2m)}°</div><div style="font-size:18px;line-height:24px;color:#A6E0F7">${r(w.hourly.precipitation_probability[i])}%</div></div>`).join("");
     const on = k === "rain" ? "umbrella" : k === "sun" && day ? "shades" : k === "snow" && season() === "winter" ? "goggles" : "";
     return `<div class="ab" style="inset:0;background:${L[0]}"></div>`
       + svg(`${light}<path d="M420 640L700 380L800 250Q850 200 905 252L1010 385L1280 600V800H420z" fill="${L[1]}"/><path d="M728 344L800 250Q850 200 905 252L978 344L930 322L895 356L852 318L806 352L772 326z" fill="${L[2]}"/>${clouds}`)
       + (wet ? falling(k) : "") + svg(`<path d="M0 640C220 560 420 640 640 600S1010 500 1280 590V800H0z" fill="${L[3]}"/>`) + top(m)
-      + at("left:64px;top:104px;width:600px", `<div style="margin-left:-8px;font-size:184px;line-height:168px;font-weight:200;letter-spacing:-8px">${r(w.current.temperature_2m)}°</div><h1 style="margin-top:14px;font-size:42px;line-height:50px;font-weight:400;letter-spacing:-.6px">${esc(headline(w, i0))} <span class="mut" style="font-size:26px;letter-spacing:0">${esc(CONFIG.cities[c].name)}</span></h1><p class="cap" style="margin-top:8px">${cap(m, hi ? `High ${r(hi.v)}°, low ${r(lo.v)}°.` : "")}</p>`, "in")
+      + at("left:64px;top:104px;width:600px", `<div style="margin-left:-8px;font-size:184px;line-height:168px;font-weight:200;letter-spacing:-8px">${r(cur.temperature_2m)}°</div><h1 style="margin-top:14px;font-size:42px;line-height:50px;font-weight:400;letter-spacing:-.6px">${esc(title)} <span class="mut" style="font-size:26px;letter-spacing:0">${esc(place)}</span></h1><p class="cap" style="margin-top:8px">${cap(m, or)}</p>`, "in")
       + guy(890, 352, 180, on === "umbrella" ? "idle" : "wave", on)
-      + at("left:64px;right:64px;bottom:26px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center", hours, "in");
+      + at("left:64px;right:64px;bottom:26px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center", strip(cols), "in");
   }
 
   /* the day as a line of blocks, with Mogul hopping along to what's next */
@@ -108,5 +121,5 @@ const SCENES = (() => {
     put(p, 0); void g.offsetWidth; if (p < 1) put(1, t.to - Date.now());
   }
   weather.start = null; day.start = dayStart; day.stop = () => clearTimeout(walkT); timer.start = timerStart;
-  return { weather, day, homework, snow, timer };
+  return { weather, peak, day, homework, snow, timer };
 })();

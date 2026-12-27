@@ -157,8 +157,8 @@ const Mogul = (() => {
     M.mood = m.mood || "";
     const html = m.scene && SCENES[m.scene.name] && SCENES[m.scene.name](m.scene.arg, m);
     if (html) { clearTimeout(timer); hush(); open(); show(m.scene.name, html); return true; }
-    if (m.text.length > 130) { leave(); return false; }
-    shut(); open(); run([...getTo(perch("temp")), { pose: "talk", face: 1, stay: 1 }], () => say(m.text)); return true;
+    if (m.text.length > 240) { leave(); return false; }
+    shut(); open(); run([...getTo(perch("temp")), { pose: "talk", face: 1, stay: 1 }], () => say(m.text, m.text.length > 130 ? "long" : "")); return true;
   }
   function doneTalking() { if (M.open && !M.scene) pose("idle"); }
   function leave() { M.open = false; M.mood = ""; shut(); hush(); clearTimeout(timer); sync(); if (seen()) { pose("idle"); rest(8); } }

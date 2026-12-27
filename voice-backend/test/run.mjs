@@ -62,6 +62,7 @@ try {
   ws.got.length = 0; a = await typed("Weather?"); await wait(200);
   is("the animation is sent apart from the words", a.answer === "Snowing, obviously. I had a hand in it." && pick().text === a.answer && pick().scene?.name === "weather" && pick().scene.arg === "bend", pick());
   l = await log(); is("Claude is told what it can show, and the words read aloud have no marker", /\[scene: weather bend\]/.test(l.find((x) => x.claude).claude.system) && !/\[/.test(l.find((x) => /aura/.test(x.ai)).head), l.find((x) => /aura/.test(x.ai)));
+  await mode("peak"); ws.got.length = 0; await typed("Weather at Bachelor?"); await wait(200); is("ski areas have weather too", pick().scene?.name === "peak" && pick().scene.arg === "bachelor", pick());
   await mode("timer"); ws.got.length = 0; await typed("Ten minute pasta timer"); await wait(200); is("a timer is sent with its name", pick().timer?.seconds === 600 && pick().timer.label === "Pasta" && pick().scene?.name === "timer", pick());
   await mode("odd"); ws.got.length = 0; await typed("x"); await wait(200); is("made-up markers are dropped", pick().text === "Hello there." && !pick().scene && !("timer" in pick()), pick());
   is("many questions in a row make him annoyed", pick().mood === "annoyed" && /playfully annoyed/.test(await system()), pick());
