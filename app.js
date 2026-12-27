@@ -123,7 +123,7 @@ async function loadSki() {
   }));
   store.set("ski", S.ski); safe(drawSki); cams.forEach((c) => c.sync());
 }
-const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); };
+const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams("all"); };
 const SHAPE = {
   bachelor: { top: 40, ridge: "M0 300L70 262L150 232L230 196L300 150L352 84L388 40L424 78L470 132L540 178L620 226L704 270V300z", snow: "M300 150L352 84L388 40L424 78L470 132L436 122L410 142L384 116L356 146L330 134z", pts: [[388, 40], [310, 139], [96, 252]] },
   willamette: { top: 66, ridge: "M0 300L90 268L170 224L250 170L316 104L356 66L404 88L470 146L560 206L640 250L704 274V300z", snow: "M250 170L316 104L356 66L404 88L470 146L520 180L430 168L380 186L330 166L290 184z", pts: [[356, 66], [254, 166], [110, 258]] }
@@ -136,7 +136,7 @@ function drawSki() {
   if (lifts.length) { const o = lifts.filter((l) => /^open/i.test(l.status || "")).length; notes.push(o ? `${o} of ${lifts.length} lifts open` : "Lifts closed"); }
   let fl = null;
   if (s.wx) { const w = s.wx[0], i = Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(local().slice(0, 13)))), v = w.hourly.freezing_level_height[i]; if (v != null) { fl = /ft/.test(w.hourly_units?.freezing_level_height || "") ? v : v * 3.28084; notes.push(`Freezing level ${Math.max(0, Math.round(fl / 100) * 100).toLocaleString()} ft`); } }
-  $("sknote").textContent = notes.join(" · ");
+  $("sknote").textContent = camView === "all" ? `Photos update every ${CONFIG.photoMinutes} minutes. Tap one to see it bigger.` : notes.join(" · ");
   const hiE = m.elev[0][1], loE = m.elev[m.elev.length - 1][1]; let line = "";
   if (fl != null && fl > loE && fl < hiE) { const y = 258 - (fl - loE) / (hiE - loE) * (258 - sh.top); line = `<path d="M0 ${y}H704" stroke="#FFB27A" stroke-width="2" stroke-dasharray="6 7"/><text x="704" y="${y - 10}" text-anchor="end" font-size="17" font-weight="500" fill="#FFB27A">Freezing level</text>`; }
   const pts = m.elev.map(([n], i) => { const [x, y] = sh.pts[i]; return `<circle cx="${x}" cy="${y}" r="6" fill="#8FD6F2"/><text x="${i ? x - 16 : x + 16}" y="${i ? y - 4 : y + 2}" text-anchor="${i ? "end" : "start"}" font-size="17" font-weight="500" fill="#EAF2F5">${esc(n)}</text>`; }).join("");
@@ -155,16 +155,24 @@ function daylight() {
   const i = w.daily.time.indexOf(today()); if (i < 0) return true;
   const n = mins(local()); return n > mins(w.daily.sunrise[i]) - 40 && n < mins(w.daily.sunset[i]) + 40;
 }
+/* places to get a still photo of a camera, best first */
+function photosOf(c) {
+  const t = Math.floor(Date.now() / (CONFIG.photoMinutes * 6e4)), l = [];
+  if (c.mtn) l.push(`https://api.mtbachelor.com/api/v1/cams/mtn/${c.mtn}?t=${t}`);
+  if (c.yt) l.push(`https://i.ytimg.com/vi/${c.yt}/maxresdefault_live.jpg?t=${t}`, `https://i.ytimg.com/vi/${c.yt}/hqdefault_live.jpg?t=${t}`);
+  if (c.img) l.push(`${c.img}?rand=${t}`);
+  return l;
+}
 class Camera {
-  constructor(el, mtn, screen) {
-    this.mtn = mtn; this.screen = screen; this.i = 0; this.bad = {}; this.photoAt = null;
+  constructor(el, mtn, screen, first = 0) {
+    this.mtn = mtn; this.screen = screen; this.i = 0; this.paused = false; this.bad = {}; this.photoAt = null;
     el.innerHTML = `<div class="cam"><div class="off">Loading camera</div><img alt="" hidden></div><div class="capt"><div><b></b><span></span></div><div class="dots"></div></div>`;
     this.box = el.querySelector(".cam"); this.off = el.querySelector(".off"); this.img = el.querySelector("img"); this.cap = el.querySelector(".capt b"); this.sub = el.querySelector(".capt span"); this.dots = el.querySelector(".dots");
     this.img.onload = () => { if (this.img.naturalWidth <= 120) return this.nextPhoto(); this.img.hidden = false; this.photoAt = local(); this.label(); };
     this.img.onerror = () => this.nextPhoto();
     this.dots.onclick = (e) => { const b = e.target.closest("button"); if (b) this.show(+b.dataset.i); };
     swipe(this.box, (d) => this.show((this.i + d + this.list().length) % this.list().length), true);
-    this.show(0);
+    this.show(first);
   }
   list() {
     const feed = S.ski[this.mtn]?.rep?.webcams, has = Array.isArray(feed) && feed.length;
@@ -174,17 +182,14 @@ class Camera {
   use(m) { this.mtn = m; this.show(0); }
   show(i) { this.stop(); this.i = i; this.img.hidden = true; this.photoAt = null; this.off.textContent = "Loading camera"; this.dots.innerHTML = this.list().map((c, n) => `<button type="button" data-i="${n}" aria-label="Show ${esc(c.name)}" ${n === i ? 'aria-current="true"' : ""}><i></i></button>`).join(""); this.photo(); this.sync(); }
   photo() {
-    const c = this.cam, t = Math.floor(Date.now() / (CONFIG.photoMinutes * 6e4)); this.srcs = [];
-    if (c.mtn) this.srcs.push(`https://api.mtbachelor.com/api/v1/cams/mtn/${c.mtn}?t=${t}`);
-    if (c.yt) this.srcs.push(`https://i.ytimg.com/vi/${c.yt}/maxresdefault_live.jpg?t=${t}`, `https://i.ytimg.com/vi/${c.yt}/hqdefault_live.jpg?t=${t}`);
-    if (c.img) this.srcs.push(`${c.img}?rand=${t}`);
+    const c = this.cam; this.srcs = photosOf(c);
     this.img.alt = c.name + " webcam"; this.nextPhoto();
   }
   nextPhoto() { const u = this.srcs.shift(); if (u) this.img.src = u; else if (!this.photoAt) { this.img.hidden = true; this.off.textContent = "Camera offline"; this.label(); } }
   label() { const c = this.cam; this.cap.textContent = c.name; this.sub.textContent = (this.playing ? "Live" : this.photoAt ? "Photo from " + clock(this.photoAt) : CONFIG.mountains[this.mtn].name) + (this.playing || !this.photoAt ? " · " + c.where : ""); }
   /* play only the camera someone can see */
   sync() {
-    const c = this.cam, want = S.live && c.yt && S.screen === this.screen && !document.hidden && (c.night || daylight()) && !(this.bad[c.yt] > Date.now()) && location.protocol !== "file:";
+    const c = this.cam, want = S.live && !this.paused && c.yt && S.screen === this.screen && !document.hidden && (c.night || daylight()) && !(this.bad[c.yt] > Date.now()) && location.protocol !== "file:";
     if (want && !this.fr) this.start(c.yt); else if (!want && this.fr) this.stop(); this.label();
   }
   start(id) {
@@ -289,8 +294,8 @@ function fit() { scale = Math.min(innerWidth / 1280, innerHeight / 800) || 1; $(
 addEventListener("resize", fit); fit();
 document.addEventListener("click", (e) => {
   if (Date.now() - swiped < 350) { e.preventDefault(); e.stopPropagation(); return; }
-  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set]"); if (!b) return; const d = b.dataset;
-  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) { S.calView = d.view; store.set("calView", d.view); safe(drawCalendar); } else if ("set" in d) openSet();
+  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam]"); if (!b) return; const d = b.dataset;
+  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) { S.calView = d.view; store.set("calView", d.view); safe(drawCalendar); } else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
 }, true);
 document.addEventListener("dragstart", (e) => e.preventDefault());
 
@@ -313,6 +318,25 @@ $("set").firstElementChild.onsubmit = async (e) => {
 /* the link can also arrive once after a #, which browsers never send to the website */
 { const m = location.hash.match(/^#cal=(.+)$/); if (m) { const u = decodeURIComponent(m[1]); if (goodLink(u)) store.set("calUrl", u); history.replaceState(null, "", location.pathname + location.search); } }
 
+/* ---------- all webcams (Ski page): photos of every camera, tap one to watch it ---------- */
+let camView = "", bigCam = null; // "" = snow report, "all" = every camera, "one" = one big camera
+function showCams(view, i) {
+  camView = view; $("skig").hidden = view !== ""; $("camall").hidden = view !== "all"; $("camone").hidden = view !== "one";
+  $("camgo").textContent = view === "" ? "Webcams" : view === "all" ? "Snow report" : "All webcams";
+  if (view === "all") drawCams();
+  if (view === "one") { if (!bigCam) { bigCam = new Camera($("camone"), S.mtn, 3, i); cams.push(bigCam); } else { bigCam.mtn = S.mtn; bigCam.show(i); } }
+  skiCam.paused = view !== ""; if (bigCam) bigCam.paused = view !== "one"; cams.forEach((c) => c.sync()); safe(drawSki);
+}
+function drawCams() {
+  $("camall").innerHTML = skiCam.list().map((c, i) => `<button type="button" data-cam="${i}" aria-label="Watch ${esc(c.name)}"><span class="ph"><span class="off">Loading camera</span><img alt="" hidden></span><b>${esc(c.name)}</b><small>${esc(c.where)}</small></button>`).join(""); camPhotos();
+}
+function camPhotos() {
+  const l = skiCam.list(); document.querySelectorAll("#camall button").forEach((b, i) => {
+    const img = b.querySelector("img"), off = b.querySelector(".off"), srcs = photosOf(l[i] || {}), next = () => { const u = srcs.shift(); if (u) img.src = u; else if (img.hidden) off.textContent = "Camera offline"; };
+    img.onload = () => { if (img.naturalWidth <= 120) next(); else img.hidden = false; }; img.onerror = next; next();
+  });
+}
+
 /* ---------- keep it fresh ---------- */
 function drawStale() { const m = Math.round((Date.now() - S.ok) / 6e4); $("stale").textContent = m >= 60 ? `Offline for ${m < 120 ? m + " minutes" : Math.floor(m / 60) + " hours"}` : ""; }
 let last = "";
@@ -329,8 +353,8 @@ go(0); tick(); setInterval(tick, 1000); drawWeather(); safe(drawSki);
 loadWeather().then(() => cams.forEach((c) => c.sync())); loadSki(); loadCal();
 const every = (m, f) => setInterval(f, m * 6e4);
 every(CONFIG.weatherMinutes, () => { loadWeather(); loadSki(); }); every(CONFIG.calendarMinutes, loadCal);
-every(CONFIG.photoMinutes, () => cams.forEach((c) => { if (!c.playing) c.photo(); c.sync(); }));
+every(CONFIG.photoMinutes, () => { cams.forEach((c) => { if (!c.playing && !c.paused) c.photo(); c.sync(); }); if (camView === "all") camPhotos(); });
 addEventListener("online", () => { loadWeather(); loadSki(); loadCal(); });
 document.addEventListener("visibilitychange", () => cams.forEach((c) => c.sync()));
-let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if ($("set").hidden) { go(0); setCity(CONFIG.homeCity); } }, CONFIG.homeAfterMinutes * 6e4); };
+let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if ($("set").hidden) { if (camView) showCams(""); go(0); setCity(CONFIG.homeCity); } }, CONFIG.homeAfterMinutes * 6e4); };
 addEventListener("pointerdown", wake, true); wake();
