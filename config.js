@@ -13,14 +13,25 @@ const CONFIG = {
     bachelor: {
       name: "Mt. Bachelor", lat: 43.9792, lon: -121.6886, file: "mtbachelor.json",
       elev: [["Summit", 9065], ["Pine Marten", 7800], ["Base", 6300]],
-      /* yt = live YouTube video id, mtn = photo id on the resort's camera service,
-         night = lit up after dark, so keep it live. New ids: youtube.com/@mtbachelor/streams */
+      /* yt = live YouTube video id, mtn = photo id on the resort's camera service, img = photo address,
+         night = lit up after dark, so keep it live, more = only on the Webcams page.
+         New ids: youtube.com/@mtbachelor/streams and mtbachelor.com/the-mountain/webcams */
       cams: [
         { name: "Snow stake", where: "West Village, 6,300 ft", yt: "ORlXPRywWd4", mtn: 14, night: true },
-        { name: "Pine Marten Lodge", where: "Mid-mountain, 7,800 ft", yt: "lyN2JG7zowo", mtn: 9 },
+        { name: "Mid-mountain", where: "Pine Marten Lodge, 7,800 ft", yt: "lyN2JG7zowo" },
         { name: "Cloudchaser", where: "Top of the lift", yt: "gAftCYziGW4" },
-        { name: "Sunrise", where: "Top of the lift", yt: "qWKldmEMpbo" },
-        { name: "West Village", where: "Base area, 6,300 ft", yt: "jLeTcNuyjVc", mtn: 13 }
+        { name: "Top of Sunrise", where: "Top of the lift", yt: "qWKldmEMpbo" },
+        { name: "Base of Pine Marten", where: "West Village, 6,300 ft", yt: "jLeTcNuyjVc" },
+        { name: "The Cone", where: "West Village", mtn: 3, more: true },
+        { name: "Rock Bar patio", where: "West Village", mtn: 2, more: true },
+        { name: "Pine Marten Lodge", where: "Mid-mountain, 7,800 ft", mtn: 9, more: true },
+        { name: "Outback lift line", where: "Outback Express", mtn: 11, more: true },
+        { name: "Tumalo Mountain", where: "From the top of Pine Marten", mtn: 12, more: true },
+        { name: "Sunrise base", where: "Sunrise Lodge", mtn: 5, more: true },
+        { name: "Nordic Center", where: "West Village", mtn: 16, more: true },
+        { name: "West Village parking", where: "Base area, 6,300 ft", mtn: 13, more: true },
+        { name: "Century Drive, uphill", where: "Milepost 21, looking west", img: "https://tripcheck.com/RoadCams/cams/Century%20Dr%20at%20MP%2021.11%20W_pid3557.JPG", fit: "contain", more: true },
+        { name: "Century Drive, downhill", where: "Milepost 21, looking east", img: "https://tripcheck.com/RoadCams/cams/Century%20Dr%20at%20MP%2021.11%20E_pid3545.JPG", fit: "contain", more: true }
       ]
     },
     willamette: {

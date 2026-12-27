@@ -99,6 +99,9 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 #camall img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #camall .off{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;color:var(--mut)}
 #camall b{display:block;margin-top:8px;font-size:19px;line-height:24px;font-weight:500}#camall small{display:block;font-size:16px;line-height:22px;color:var(--mut)}
+#camall.many{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 16px}
+#camall.many .ph{height:158px;border-radius:16px}#camall.many small{display:none}
+#camall.many b{margin-top:6px;font-size:16px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#camall.many .off{font-size:16px}
 #camone{width:978px;margin:14px auto 0}
 #camone .cam{width:978px;height:550px}
 /* small player, stretched: keeps YouTube on a stream size the frame can handle */
@@ -141,7 +144,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <div style="display:flex;gap:14px"><button class="btn" type="submit">Save</button><button type="button" id="setx" style="height:48px;padding:0 20px">Close</button></div>
 </form></div>
 </div>
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
