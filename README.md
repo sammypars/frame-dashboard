@@ -30,6 +30,11 @@ After changing the script, use Deploy > Manage deployments > Edit > New version,
 The phone's link has its own key, which can't read the calendar. Anyone with it can change the frame, so don't share it.
 If it gets out, open Connect a phone and tap Disconnect all phones.
 
+## Ask Claude out loud
+Hold the microphone button on the phone page and ask. The frame shows the answer and reads it out.
+It is off until `voiceUrl` is filled in. Setup steps are in `voice-backend/README.md`.
+To check the frame's speaker, hold the clock for a second and tap Test sound.
+
 ## Changing things
 `config.js` has the cities, mountains, cameras and refresh times. If a live camera stops, its YouTube id probably changed: update `yt`.
 Choices made on the phone page win over the same ones in `config.js`.

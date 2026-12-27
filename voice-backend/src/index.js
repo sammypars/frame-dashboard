@@ -1,0 +1,191 @@
+/* The private part of the voice assistant. The phone sends a recording here, and the frame gets the answer.
+   Setup steps are in README.md. */
+import { DurableObject } from "cloudflare:workers";
+import { answer } from "./claude.js";
+import { loadCalendar, loadOutside, notes } from "./facts.js";
+
+const MAX_AUDIO = 1_500_000;          // about 45 seconds of 16 kHz sound
+const KNOWN_FOR = 10 * 60_000;        // how long a phone's key is trusted before asking Google again
+const CHAT_FOR = 10 * 60_000;         // follow-up questions work for this long
+const OUTSIDE_FOR = 15 * 60_000, CALENDAR_FOR = 15 * 60_000;
+
+/* an error whose words are fine to show on a screen */
+class Oops extends Error { constructor(status, text) { super(text); this.status = status; } }
+
+export default {
+  async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    if (request.headers.get("Origin") !== env.SITE) return new Response("Not found", { status: 404 });
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
+    const ok = (path === "/frame" && request.headers.get("Upgrade") === "websocket") || (path === "/ask" && request.method === "POST");
+    if (!ok) return new Response("Not found", { status: 404, headers: cors(env) });
+    return env.ROOM.get(env.ROOM.idFromName("home")).fetch(request);
+  }
+};
+
+const cors = (env) => ({
+  "Access-Control-Allow-Origin": env.SITE, "Access-Control-Allow-Headers": "authorization, content-type",
+  "Access-Control-Allow-Methods": "POST", "Access-Control-Max-Age": "86400", "Vary": "Origin"
+});
+
+const hash = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.busy = false; this.wrong = []; this.loading = null;
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  async fetch(request) {
+    if (new URL(request.url).pathname === "/frame") return this.connect(request);
+    let status = 200, body;
+    try { body = await this.ask(request); }
+    catch (e) {
+      status = e instanceof Oops ? e.status : 500;
+      body = { error: e instanceof Oops ? e.message : "Something went wrong. Try again." };
+      if (!(e instanceof Oops)) console.error(e);
+    }
+    return Response.json(body, { status, headers: cors(this.env) });
+  }
+
+  /* ---------- who is asking ---------- */
+  link() {
+    const m = (this.env.CALENDAR_LINK || "").trim().match(/^(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)\?(?:.*&)?key=([\w-]+)/);
+    if (!m) throw new Oops(503, "The voice assistant isn’t set up yet: its calendar link is missing.");
+    return { url: m[1], key: m[2] };
+  }
+
+  async checkFrame(key) { return !!key && (await hash(key)) === (await hash(this.link().key)); }
+
+  /* The Google script already knows which phones are connected, so ask it */
+  async checkPhone(key) {
+    if (!/^[\w-]{16,100}$/.test(key || "")) throw new Oops(401, "Connect this phone to the frame first.");
+    const id = await hash(key), known = await this.ctx.storage.get("phone"), now = Date.now();
+    if (known?.id === id && now - known.at < KNOWN_FOR) return;
+    this.wrong = this.wrong.filter((t) => now - t < KNOWN_FOR);
+    if (this.wrong.length >= 20) throw new Oops(429, "Too many tries. Wait 10 minutes.");
+    let j;
+    try {
+      const res = await fetch(this.link().url, { method: "POST", body: JSON.stringify({ key, do: "get" }), signal: AbortSignal.timeout(20_000) });
+      j = await res.json();
+    } catch (e) { if (e instanceof Oops) throw e; throw new Oops(502, "Couldn’t check this phone with Google. Try again."); }
+    /* a real answer always lists the messages, so anything else is not a yes */
+    if (j.locked || !Array.isArray(j.msgs)) { this.wrong.push(now); throw new Oops(401, "This phone was disconnected. Scan the code on the frame again."); }
+    await this.ctx.storage.put("phone", { id, at: now });
+  }
+
+  /* ---------- the frame ---------- */
+  async connect(request) {
+    const said = (request.headers.get("Sec-WebSocket-Protocol") || "").split(",").map((x) => x.trim());
+    let ok = false; try { ok = await this.checkFrame((said.find((x) => x.startsWith("key.")) || "").slice(4)); } catch (e) { console.error(e.message); }
+    if (!ok) return new Response("Wrong key", { status: 401 });
+    const [mine, theirs] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(theirs);
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 1000);
+    return new Response(null, { status: 101, webSocket: mine, headers: { "Sec-WebSocket-Protocol": "frame" } });
+  }
+  webSocketClose(ws) { try { ws.close(); } catch (e) {} }
+  webSocketError() {}
+  frames() { return this.ctx.getWebSockets().filter((w) => w.readyState === 1); }
+  tell(x) { for (const w of this.frames()) try { w.send(x instanceof ArrayBuffer ? x : JSON.stringify(x)); } catch (e) {} }
+
+  /* Google can take minutes to answer, so the calendar is fetched ahead of time while a frame is connected */
+  async alarm() {
+    if (!this.frames().length) return;
+    await this.refreshCalendar();
+    await this.ctx.storage.setAlarm(Date.now() + CALENDAR_FOR);
+  }
+  async refreshCalendar() {
+    try { const { url, key } = this.link(); await this.ctx.storage.put("calendar", { at: Date.now(), events: await loadCalendar(url, key) }); }
+    catch (e) { console.error("calendar: " + e.message); }
+  }
+  async refreshOutside() {
+    const old = (await this.ctx.storage.get("outside")) || {};
+    if (Date.now() - (old.at || 0) < OUTSIDE_FOR) return old;
+    const next = { ...old, ...(await loadOutside()), at: Date.now() };
+    await this.ctx.storage.put("outside", next); return next;
+  }
+
+  /* ---------- a question ---------- */
+  async count() {
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(), c = (await this.ctx.storage.get("count")) || {};
+    const n = c.day === day ? c.n : 0;
+    if (n >= (Number(this.env.MAX_QUESTIONS) || 60)) throw new Oops(429, "That’s the limit for today. It starts over at midnight.");
+    await this.ctx.storage.put("count", { day, n: n + 1 });
+  }
+
+  async ask(request) {
+    await this.checkPhone((request.headers.get("Authorization") || "").replace(/^Bearer /, ""));
+    if (!this.env.ANTHROPIC_API_KEY) throw new Oops(503, "The voice assistant isn’t set up yet: its Claude key is missing.");
+    if (this.busy) throw new Oops(409, "Still working on the last question.");
+    this.busy = true;
+    const id = crypto.randomUUID();
+    let shown = false;
+    try {
+      const typed = (request.headers.get("Content-Type") || "").startsWith("application/json");
+      if (Number(request.headers.get("Content-Length")) > MAX_AUDIO) throw new Oops(413, "That was too long. Keep it under 30 seconds.");
+      const body = await request.arrayBuffer();
+      if (body.byteLength > MAX_AUDIO) throw new Oops(413, "That was too long. Keep it under 30 seconds.");
+      await this.count();
+      let question;
+      if (typed) { try { question = String(JSON.parse(new TextDecoder().decode(body)).text || ""); } catch (e) { throw new Oops(400, "Couldn’t read that question."); } }
+      else { this.tell({ type: "thinking", id, question: "" }); shown = true; question = await this.hear(body); }
+      question = question.trim().slice(0, 1000);
+      if (!question) throw new Oops(422, "I didn’t catch that. Try again a little closer.");
+      this.tell({ type: "thinking", id, question }); shown = true;
+
+      const now = Date.now();
+      const old = await this.ctx.storage.get("outside");
+      /* fresh weather if it comes quickly, otherwise the last one we have */
+      const outside = await Promise.race([this.refreshOutside(), new Promise((r) => setTimeout(() => r(old || {}), 4000))]);
+      const calendar = await this.ctx.storage.get("calendar");
+      if (now - (calendar?.at || 0) > CALENDAR_FOR) this.ctx.waitUntil(this.refreshCalendar());
+      const turns = ((await this.ctx.storage.get("turns")) || []).filter((t) => now - t.at < CHAT_FOR).slice(-6);
+
+      let text;
+      try { text = await answer(this.env, notes(outside, calendar), turns, question); }
+      catch (e) { console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
+      await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);
+      this.tell({ type: "answer", id, question, text });
+      const frames = this.frames().length;
+      if (frames) this.ctx.waitUntil(this.speak(id, text));
+      return { question, answer: text, onFrame: frames > 0 };
+    } catch (e) {
+      if (shown) this.tell({ type: "error", id, text: e instanceof Oops ? e.message : "Something went wrong. Try again." });
+      throw e;
+    } finally { this.busy = false; }
+  }
+
+  async hear(audio) {
+    if (audio.byteLength < 2000) return "";
+    let r;
+    try {
+      r = await this.env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: base64(audio), language: "en", vad_filter: true, initial_prompt: "A question about Bend, Eugene, Lowell, Mt. Bachelor, Willamette Pass, homework or the calendar." });
+    } catch (e) { console.error(e); throw new Oops(502, "Couldn’t turn that into words. The free daily allowance may be used up."); }
+    return r.text || "";
+  }
+
+  /* The words are already on the screen, so a problem here only means silence */
+  async speak(id, text) {
+    try {
+      const res = await this.env.AI.run("@cf/deepgram/aura-1", { text: forVoice(text), speaker: this.env.VOICE || "asteria", encoding: "mp3" }, { returnRawResponse: true });
+      if (!res.ok) throw new Error("speech HTTP " + res.status);
+      const sound = await res.arrayBuffer();
+      this.tell({ type: "sound", id }); this.tell(sound);
+    } catch (e) { console.error(e); this.tell({ type: "silent", id }); }
+  }
+}
+
+function base64(buf) {
+  const a = new Uint8Array(buf); let s = "";
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/* Reads at most a few sentences aloud, ending at the end of one */
+function forVoice(t, max = 700) {
+  t = t.replace(/\s+/g, " ").trim(); if (t.length <= max) return t;
+  const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+  return end > 100 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(" "));
+}

@@ -1,0 +1,54 @@
+/* npm test: runs the backend on this computer with stand-ins, so it costs nothing. */
+import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
+const PORT = 8799, base = `http://127.0.0.1:${PORT}`, Origin = "http://localhost:8123", PHONE = "a".repeat(32), FRAME = "f".repeat(64);
+const state = new URL("./.wrangler", import.meta.url).pathname; rmSync(state, { recursive: true, force: true });
+const dev = spawn("npx", ["wrangler", "dev", "-c", "test/wrangler.jsonc", "--port", PORT, "--local", "--persist-to", state], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" } });
+let out = ""; dev.stdout.on("data", (d) => { out += d; }); dev.stderr.on("data", (d) => { out += d; });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let bad = 0, n = 0; const is = (what, ok, extra) => { n++; if (!ok) bad++; console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : "  " + JSON.stringify(extra)}`); };
+const mode = (m) => fetch(`${base}/__mode?m=${m}`), log = async () => (await fetch(base + "/__log")).json();
+const ask = async (body, h = {}) => { const r = await fetch(base + "/ask", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, ...h }, body }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+const typed = (text, h) => ask(JSON.stringify({ text }), { "Content-Type": "application/json", ...h });
+const frame = (key, origin = Origin) => new Promise((ok) => {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/frame`, { protocols: ["frame", "key." + key], headers: { Origin: origin } }); ws.got = []; ws.binaryType = "arraybuffer";
+  ws.onmessage = (e) => ws.got.push(typeof e.data === "string" && e.data[0] === "{" ? JSON.parse(e.data) : e.data); ws.onopen = () => ok(ws); ws.onerror = () => ok(null);
+});
+try {
+  for (let i = 0; i < 100; i++) { try { await fetch(base + "/__log"); break; } catch (e) { if (/failed to start/.test(out)) break; await wait(300); } }
+  is("other websites get nothing", (await fetch(base + "/ask", { method: "POST", headers: { Origin: "https://evil.example" } })).status === 404);
+  is("a wrong phone key is refused", (await typed("hi", { Authorization: "Bearer " + "b".repeat(32) })).status === 401);
+  is("no key is refused", (await typed("hi", { Authorization: "" })).status === 401);
+  is("a wrong frame key is refused", (await frame("e".repeat(64))) === null);
+  is("the phone's key doesn't open the frame's side", (await frame(PHONE)) === null);
+  let l = await log(); is("nothing reached Claude or the speech models", !l.some((x) => x.claude || x.ai), l);
+
+  let a = await typed("How deep is it?"); is("without a frame the phone still gets the answer", a.status === 200 && a.onFrame === false && /41 inches/.test(a.answer), a);
+  l = await log(); is("and no speech is used up", !l.some((x) => /aura/.test(x.ai)), l);
+
+  const ws = await frame(FRAME); is("the frame connects", !!ws); if (!ws) throw new Error("no frame");
+  ws.send("ping"); await wait(1800); is("ping gets pong", ws.got.shift() === "pong");
+  l = await log(); is("the calendar loads ahead of time", l.some((x) => x.calendar), l);
+  a = await ask(new Uint8Array(64000).fill(82), { "Content-Type": "audio/wav" }); await wait(300);
+  is("a recording gets an answer", a.status === 200 && a.question === "How much snow did Bachelor get?" && a.onFrame, a);
+  is("the frame sees each step, then the sound", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,thinking,answer,sound,5000", ws.got);
+  l = await log(); const c = l.find((x) => x.claude); is("the phone's key is remembered", !l.some((x) => x.google), l);
+  const said = c.claude.messages.at(-1).content;
+  is("Claude is told the weather, snow and calendar", /31°F, snow/.test(said) && /6 in in 24 hours/.test(said) && /Lifts open: 1 of 2/.test(said) && /Dentist/.test(said) && /Essay draft \(homework, English 11\)/.test(said) && !/Old thing/.test(said), said);
+  is("no keys are in what Claude sees", !JSON.stringify(c.claude).includes(FRAME) && !JSON.stringify(c.claude).includes(PHONE));
+  is("follow-ups remember the last question", c.claude.messages.length === 3 && c.claude.messages[0].content === "How deep is it?", c.claude.messages.length);
+  is("model, effort and fallback are set", c.claude.model === "claude-opus-5-6" && c.claude.output_config.effort === "low" && c.claude.fallbacks === "default" && /server-side-fallback/.test(c.beta), c);
+  if (process.env.SHOW) console.log(said);
+
+  ws.got.length = 0; await mode("search"); a = await typed("When is the game?"); is("a web search answer is cleaned up", a.answer === "The game is at seven tonight.", a);
+  await mode("quiet"); a = await ask(new Uint8Array(64000), { "Content-Type": "audio/wav" }); is("silence is explained", a.status === 422 && ws.got.at(-1).type === "error", a);
+  await mode("refusal"); a = await typed("x"); is("a refusal is polite", /can’t help/.test(a.answer), a);
+  await mode("badkey"); a = await typed("x"); is("a bad Claude key is explained", a.status === 502 && /key/.test(a.error), a);
+  await mode("mute"); ws.got.length = 0; a = await typed("x"); await wait(200); is("the words still show when speech runs out", a.status === 200 && ws.got.map((x) => x.type).join() === "thinking,answer,silent", ws.got);
+  await mode("slow"); const [x, y] = await Promise.all([typed("one"), wait(400).then(() => typed("two"))]); is("one question at a time", x.status === 200 && y.status === 409, [x, y]);
+  await mode(""); is("a long recording is refused", (await ask(new Uint8Array(1_600_000), { "Content-Type": "audio/wav" })).status === 413);
+  await fetch(base + "/__count?n=60"); await log(); a = await typed("x"); l = await log(); is("the daily limit holds", a.status === 429 && !l.some((z) => z.claude), a);
+  ws.close();
+} catch (e) { bad++; console.log("FAIL", e.message, out.slice(-1500)); }
+finally { try { process.kill(-dev.pid); } catch (e) {} }
+console.log(bad ? `${bad} failed` : `All ${n} passed`); process.exit(bad ? 1 : 0);

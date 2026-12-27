@@ -40,6 +40,11 @@ textarea::placeholder{color:var(--mut)}
 .sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;margin:0;border-radius:16px;background:var(--surf);border:1px solid var(--edge);position:relative;cursor:pointer;transition:background .15s}
 .sw input:before{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:11px;background:var(--mut);transition:transform .15s}
 .sw input:checked{background:var(--ice);border-color:var(--ice)}.sw input:checked:before{background:var(--bg);transform:translateX(20px)}
+#asking{margin-top:20px}
+#talk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;height:148px;border-radius:28px;background:var(--surf);border:1px solid var(--edge);font-size:20px;font-weight:500;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#talk svg{color:var(--ice)}#talk.on{background:var(--ice);border-color:var(--ice);color:var(--bg)}#talk.on svg{color:var(--bg)}#talk.working,#talk.starting{color:var(--mut)}
+#talknote{margin-top:10px;color:var(--warm)}#talknote:empty{display:none}
+#heard{margin-top:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}#heardq{color:var(--mut)}#hearda{margin-top:4px;font-size:19px;line-height:27px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 40px);padding:12px 20px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:500}#toast.bad{background:var(--warm)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -48,6 +53,7 @@ textarea::placeholder{color:var(--mut)}
 <main id="out" hidden><h1>Frame</h1><p id="outmsg" style="margin-top:12px"></p></main>
 <main id="app" hidden>
 <h1>Frame</h1><div id="online" role="status"><i></i><span>Connecting</span></div>
+<section id="asking" hidden><button type="button" id="talk"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span id="talklabel" aria-live="polite">Hold to ask Claude</span></button><p id="talknote" role="status"></p><div id="heard" hidden><p id="heardq"></p><p id="hearda"></p></div></section>
 <form id="send"><textarea id="text" maxlength="280" aria-label="Message" placeholder="Write a message for the screen"></textarea>
 <div class="seg" id="keep" role="group" aria-label="How long it stays up"></div>
 <button class="btn" id="go" disabled>Send to the frame</button></form>
@@ -63,7 +69,8 @@ textarea::placeholder{color:var(--mut)}
 <h2>Go back to Home after</h2><div class="seg" data-set="homeAfterMinutes" role="group" aria-label="Go back to Home after"></div>
 </main>
 <div id="toast" role="status" hidden></div>
-<script src="config.js?v=16"></script>
-<script src="phone.js?v=16"></script>
+<script src="config.js?v=17"></script>
+<script src="phone.js?v=17"></script>
+<script src="phone-ask.js?v=17"></script>
 </body>
 </html>

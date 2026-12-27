@@ -1,0 +1,16 @@
+{
+  "name": "frame-voice",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "vars": {
+    "SITE": "https://sammypars.github.io",
+    "MODEL": "claude-opus-5-6", // or "claude-haiku-5-5", which costs far less
+    "VOICE": "asteria",         // others: athena, luna, orion, arcas, zeus, helios
+    "MAX_QUESTIONS": "60"       // a day, so a mistake can't run up a bill
+  }
+  // Two secrets are added in the Cloudflare website, never here: ANTHROPIC_API_KEY and CALENDAR_LINK
+}

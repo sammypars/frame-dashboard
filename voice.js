@@ -1,0 +1,63 @@
+"use strict";
+/* The frame's side of the voice assistant: shows Claude's answer and plays it out loud.
+   Questions come from the phone page and go through a private backend (voice-backend). */
+let vws = null, vTimer, vMisses = 0, vPing, vHeard = 0;
+const VO = { id: "", closed: "", hide: 0, sound: false, url: "" }, player = new Audio();
+
+function vConnect() {
+  clearTimeout(vTimer); const l = remoteLink();
+  if (!CONFIG.voiceUrl || DEMO || !l) { vTimer = setTimeout(vConnect, 30000); return; }
+  let ws; try { ws = new WebSocket(CONFIG.voiceUrl.replace(/^http/, "ws") + "/frame", ["frame", "key." + l.key]); } catch (e) { console.warn("voice: " + e.message); return; }
+  vws = ws; ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    vMisses = 0; vHeard = Date.now();
+    /* a dead Wi-Fi connection can look open, so check that something answers */
+    clearInterval(vPing); vPing = setInterval(() => { if (Date.now() - vHeard > 75000) ws.close(); else if (ws.readyState === 1) ws.send("ping"); }, 25000);
+  };
+  ws.onmessage = (e) => { vHeard = Date.now(); if (e.data === "pong") return; safe(() => (typeof e.data === "string" ? vTake(JSON.parse(e.data)) : vPlay(e.data))); };
+  ws.onclose = () => { if (vws !== ws) return; vws = null; clearInterval(vPing); vMisses++; vTimer = setTimeout(vConnect, Math.min(60, 2 ** Math.min(6, vMisses)) * 1000); };
+}
+
+function vTake(m) {
+  if (m.id === VO.closed) return;
+  if (m.id !== VO.id) vQuiet();
+  VO.id = m.id;
+  if (m.type === "thinking") vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90);
+  else if (m.type === "answer") vShow("Claude", m.question, m.text, 60);
+  else if (m.type === "error") vShow("Sorry", "", m.text, 12);
+  else if (m.type === "sound") VO.sound = true;
+}
+function vShow(head, question, text, seconds) {
+  $("ans").hidden = false; $("ans").classList.toggle("busy", !text);
+  $("answho").textContent = head; $("ansq").textContent = question || "";
+  const n = [...text].length, size = n < 60 ? 76 : n < 140 ? 60 : n < 260 ? 48 : n < 420 ? 38 : 30;
+  $("anstext").style.cssText = `font-size:${size}px;line-height:1.25`; $("anstext").textContent = text;
+  $("anstext").parentElement.scrollTop = 0; $("ansplay").hidden = true; wake(); vHideIn(seconds);
+}
+function vHideIn(s) { clearTimeout(VO.hide); VO.hide = setTimeout(vClose, s * 1000); }
+function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; }
+function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; }
+
+function vPlay(buf) {
+  if (!VO.sound || $("ans").hidden) return; VO.sound = false;
+  VO.url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" })); player.src = VO.url; vHideIn(180);
+  player.play().catch((e) => { if (e.name === "NotAllowedError") $("ansplay").hidden = false; vHideIn(60); });
+}
+player.onended = () => { if (!$("ans").hidden) vHideIn(20); };
+player.onerror = () => { if (VO.url && !$("ans").hidden) vHideIn(60); };
+$("ansx").onclick = vClose;
+$("ansplay").onclick = () => { $("ansplay").hidden = true; player.play().catch(() => {}); };
+
+/* ---------- Settings: is there a speaker? Two soft notes. ---------- */
+function testSound() {
+  const rate = 22050, n = rate * 1.2, v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  put(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); put(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const t = i / rate, k = t < .5 ? t : t - .5; v.setInt16(44 + i * 2, 14000 * Math.sin(2 * Math.PI * (t < .5 ? 523 : 659) * t) * Math.min(1, k * 60) * Math.exp(-4 * k), true); }
+  vQuiet(); VO.url = URL.createObjectURL(new Blob([v.buffer], { type: "audio/wav" })); player.src = VO.url;
+  $("setmsg").textContent = "Playing two notes. If you hear nothing, turn up the frame’s volume.";
+  player.play().catch((e) => { $("setmsg").textContent = "The sound couldn’t play: " + e.message; });
+}
+$("setsound").onclick = testSound;
+addEventListener("online", () => { vMisses = 0; if (!vws) vConnect(); });
+vConnect();
