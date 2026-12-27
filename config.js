@@ -55,5 +55,5 @@ const CONFIG = {
   calendarMinutes: 5,
   homeAfterMinutes: 5,  // goes back to Home when nobody has touched it
   remoteSeconds: 10,    // how often the frame checks for changes and messages from the phone
-  voiceUrl: ""          // the voice assistant's address, like https://frame-voice.NAME.workers.dev. Empty = off
+  voiceUrl: "https://frame-voice.sammyjparsons.workers.dev"  // the voice assistant (voice-backend). Empty = off
 };
