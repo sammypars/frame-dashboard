@@ -10,10 +10,12 @@ const names = (o) => Object.entries(o).map(([k, x]) => [k, x.name]);
 const CHOICES = {
   homeCity: names(CONFIG.cities), homeCam: names(CONFIG.mountains),
   homePanel: [["bachelor", "Ski weather"], ["calendar", "Calendar"]],
-  voice: Object.entries(CONFIG.voices).map(([k, about]) => [k, k[0].toUpperCase() + k.slice(1), about]),
+  voice: [], /* the favorites, filled in by drawVoices */
   camSeconds: [[10, "10 sec"], [20, "20 sec"], [30, "30 sec"], [60, "1 min"]],
   homeAfterMinutes: [[2, "2 min"], [5, "5 min"], [15, "15 min"], [60, "1 hour"]]
 };
+const KINDS = { women: "Women", men: "Men", others: "Not human" }, VOICES = {};
+Object.entries(CONFIG.voices).forEach(([kind, all]) => Object.entries(all).forEach(([k, x]) => { const [about, fx] = [].concat(x); VOICES[k] = { kind, about, fx, name: k[0].toUpperCase() + k.slice(1) }; }));
 let st = null, choices = { live: true, hide: [] }, keep = 0, saving = 0, edits = 0, sending = false, draftId = "", lineAt = 0; const there = new Set(); /* messages the frame already has */
 Object.keys(CHOICES).forEach((k) => { choices[k] = CONFIG[k]; }); choices.volume = CONFIG.volume; let sliding = false;
 
@@ -45,6 +47,7 @@ function take(j) { st = j; if (!saving) choices = { ...choices, ...j.settings };
 const seg = (el, list, on) => { el.innerHTML = list.map(([v, t, about]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(v) === String(on)}">${esc(t)}${about ? `<small>${esc(about)}</small>` : ""}</button>`).join(""); };
 const time = (ms) => { const d = new Date(ms), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { weekday: "short" }) + " " + t; };
 function draw() {
+  drawVoices();
   document.querySelectorAll("[data-set]").forEach((el) => seg(el, CHOICES[el.dataset.set], choices[el.dataset.set]));
   if (!sliding) showVolume(choices.volume);
   $("live").checked = choices.live;
@@ -75,12 +78,63 @@ $("volume").oninput = () => {
 };
 $("volume").onchange = async () => { const volume = +$("volume").value; volNext = null; await volRun; if (volNext != null) return; sliding = false; save({ volume }); };
 async function sample(voice) { try { if (!(await live({ do: "sample", voice }, true))) toast("The frame isn’t connected, so you can’t hear it now.", true); } catch (e) { toast(e.name === "AbortError" ? "That took too long. Try again." : e.message, true); } }
+/* ---------- Claude's voice: try them on the phone, and keep the ones you like ---------- */
+let favorites = [], kind = "women", hearing = "", hearN = 0, triesNow = ""; const ear = new Audio(), clips = {};
+const HUSH = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
+function drawVoices() {
+  const mine = Object.keys(VOICES).filter((k) => favorites.includes(k) || k === choices.voice); /* the one in use is always there */
+  CHOICES.voice = mine.map((k) => [k, VOICES[k].name, VOICES[k].about]);
+  $("voicenote").textContent = favorites.length ? "Tap one to use it. It says hello on the frame." : "Find some you like, and they show up here.";
+  if ($("try").hidden) return;
+  seg($("kinds"), Object.entries(KINDS), kind);
+  const rows = Object.entries(VOICES).filter(([, x]) => x.kind === kind).map(([k, x]) => { const on = favorites.includes(k); return `<div class="li"><button type="button" class="hear${hearing === k ? " on" : ""}" data-hear="${k}" aria-label="${hearing === k ? "Stop" : "Play"} ${x.name}, ${esc(x.about)}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="${hearing === k ? "M5 5h10v10H5z" : "M6 3.5v13l11-6.5z"}"/></svg><span>${x.name}<small>${esc(x.about)}</small></span></button><button type="button" class="heart" data-fav="${k}" aria-pressed="${on}" aria-label="Keep ${x.name}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.1-8.5 11.1z"/></svg></button></div>`; }).join("");
+  if (rows !== triesNow) $("tries").innerHTML = triesNow = rows; /* redrawing under a finger would lose the tap */
+}
+function hush() { hearN++; ear.pause(); hearing = ""; drawVoices(); }
+async function hear(k) {
+  if (hearing === k) { hush(); return; }
+  const n = ++hearN; hearing = k;
+  /* phones only allow sound that starts with the tap, so start with silence and swap in the voice when it's here */
+  if (clips[k]) ear.src = clips[k]; else ear.src = HUSH;
+  const started = ear.play().catch((e) => { if (clips[k] && n === hearN && e.name !== "AbortError") { toast("Couldn’t play that. Tap it again.", true); hush(); } }); drawVoices(); if (clips[k]) return;
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 30000); let buf;
+    try {
+      const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify({ do: "sample", voice: k, here: true }), signal: c.signal });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw Object.assign(new Error(j.error || "Couldn’t get that voice. Try again."), { plain: true }); }
+      buf = await res.arrayBuffer();
+    } finally { clearTimeout(t); }
+    clips[k] = URL.createObjectURL(await voiceFx(buf, VOICES[k].fx)); await started;
+    if (n === hearN) { ear.src = clips[k]; await ear.play(); }
+  } catch (e) { if (n !== hearN) return; hush(); toast(e.plain ? e.message : e.name === "NotAllowedError" ? "Tap it again to hear it." : "Couldn’t play that. Check your internet and try again.", true); }
+}
+ear.onended = () => { if (ear.src !== HUSH) { hearing = ""; drawVoices(); } };
+/* favorites are kept by the voice backend, so they are the same on every phone */
+async function voiceAsk(body) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+  try {
+    const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal }), j = await res.json();
+    if (!Array.isArray(j.favorites)) throw new Error(j.error); return j.favorites;
+  } finally { clearTimeout(t); }
+}
+let favRun = Promise.resolve(), favWait = 0;
+function favorite(k) {
+  const on = !favorites.includes(k), flip = (yes) => { favorites = favorites.filter((v) => v !== k); if (yes) favorites.push(k); draw(); };
+  flip(on); favWait++; /* one at a time, so quick taps can't undo each other */
+  favRun = favRun.then(() => voiceAsk({ do: "favorite", voice: k, on })).then((l) => { if (favWait === 1) { favorites = l; draw(); } }, () => { flip(!on); toast("Couldn’t save that. Try again.", true); }).then(() => { favWait--; });
+}
+async function loadFavorites() { if (document.hidden || favWait) return; try { const l = await voiceAsk({ do: "voices" }); if (!favWait) { favorites = l; draw(); } } catch (e) {} }
+
 async function refresh() { if (saving || document.hidden) return; const n = edits; try { const j = await ask({ do: "get" }); if (n === edits && !saving) take(j); } catch (e) { if (!st) $("online").lastElementChild.textContent = "Couldn’t connect. Trying again."; } }
 
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const g = b.closest("[data-set]");
   if (g) { const k = g.dataset.set, v = CHOICES[k].find(([x]) => String(x) === b.dataset.v)[0]; if (v !== choices[k]) save({ [k]: v }); if (k === "voice") sample(v); }
+  else if (b.dataset.hear) hear(b.dataset.hear);
+  else if (b.dataset.fav) favorite(b.dataset.fav);
+  else if (b.closest("#kinds")) { kind = b.dataset.v; hush(); }
+  else if (b.id === "find") { const show = $("try").hidden; $("try").hidden = !show; b.setAttribute("aria-expanded", show); b.textContent = show ? "Done" : "Find new voices"; hush(); }
   else if (b.closest("#keep")) { keep = +b.dataset.v; seg($("keep"), KEEP, keep); }
   else if (b.dataset.p) { try { if (await live({ do: "show", page: b.dataset.p })) { toast(`Showing ${PAGES[b.dataset.p]}`); return; } await ask({ do: "show", page: b.dataset.p }); toast(`Showing ${PAGES[b.dataset.p]} in a few seconds`); } catch (err) { toast(err.message, true); } }
   else if (b.dataset.rm) { b.disabled = true; live({ do: "remove", id: b.dataset.rm }); try { const j = await ask({ do: "remove", id: b.dataset.rm }); edits++; take(j); } catch (err) { b.disabled = false; toast(err.message, true); } }
@@ -104,5 +158,5 @@ else {
   $("hide").onchange = () => save({ hide: [...document.querySelectorAll("#hide input")].filter((x) => !x.checked).map((x) => x.dataset.p) });
   $("live").onchange = () => save({ live: $("live").checked });
   $("volrow").hidden = $("voices").hidden = !CONFIG.voiceUrl;
-  draw(); refresh(); hello(); poll = setInterval(refresh, 6000); document.addEventListener("visibilitychange", () => { refresh(); hello(); });
+  draw(); refresh(); hello(); if (CONFIG.voiceUrl) loadFavorites(); poll = setInterval(refresh, 6000); document.addEventListener("visibilitychange", () => { refresh(); hello(); if (CONFIG.voiceUrl) loadFavorites(); });
 }

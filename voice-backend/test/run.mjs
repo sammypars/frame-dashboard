@@ -51,6 +51,19 @@ try {
   await log(); ws.got.length = 0; await liv({ do: "sample", voice: "luna" }); await liv({ do: "sample", voice: "luna" }); await wait(200); l = await log();
   is("a voice sample plays on the frame and is only made once", ws.got.map((x) => x.type || x.byteLength).join() === "sample,5000,sample,5000" && l.filter((x) => x.ai).length === 1 && l.find((x) => x.ai).speaker === "luna", [ws.got, l]);
   is("a made-up voice is refused", (await liv({ do: "sample", voice: "bob" })).status === 400);
+  ws.got.length = 0; let clip = await fetch(base + "/live", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE }, body: JSON.stringify({ do: "sample", voice: "pandora", here: true }) });
+  l = await log(); is("a sample for the phone comes back as sound, and the frame stays quiet", clip.headers.get("content-type") === "audio/mpeg" && (await clip.arrayBuffer()).byteLength === 5000 && !ws.got.length && /aura-2/.test(l.find((x) => x.ai).ai), [ws.got, l]);
+  ws.got.length = 0; await liv({ do: "sample", voice: "bolt" }); await wait(200); l = await log(); is("a robot is another voice with an effect", ws.got[0].fx === "robot" && l.find((x) => x.ai).speaker === "orion", [ws.got, l]);
+  await liv({ do: "favorite", voice: "bolt", on: true }); await liv({ do: "favorite", voice: "pandora", on: true }); await liv({ do: "favorite", voice: "bolt", on: true }); await liv({ do: "favorite", voice: "pandora", on: false });
+  is("favorites are kept", (await liv({ do: "voices" })).favorites.join() === "bolt" && (await liv({ do: "favorite", voice: "constructor", on: true })).status === 400);
+  {
+    const { VOICES } = await import("../src/voices.js"), { readFileSync } = await import("node:fs"), root = new URL("../../", import.meta.url);
+    const C = new Function(readFileSync(new URL("config.js", root), "utf8") + "return CONFIG")().voices, FX = new Function(readFileSync(new URL("voice-fx.js", root), "utf8") + "return FX")();
+    const site = Object.values(C).flatMap((o) => Object.entries(o)).map(([k, x]) => k + "." + (Array.isArray(x) ? x[1] : "")).sort().join(), here = Object.entries(VOICES).map(([k, x]) => k + "." + (x.fx || "")).sort().join();
+    is("the phone and the backend list the same voices", site === here && Object.values(VOICES).every((x) => !x.fx || FX[x.fx]) && Object.keys(VOICES).every((k) => /^[a-z]{1,20}$/.test(k)), [site, here]);
+  }
+  await mode("notwo"); await log(); ws.got.length = 0; await liv({ do: "hello" }); await fetch(base + "/ask?voice=draco", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(300); l = (await log()).filter((x) => /aura/.test(x.ai));
+  is("if the newer model fails, the usual voice reads it", l.map((x) => x.speaker).join() === "draco,asteria" && ws.got.at(-1).byteLength === 5000, l); await mode("");
   const talk = async (v) => { await fetch(base + "/ask?voice=" + v, { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(200); return (await log()).find((x) => /aura/.test(x.ai))?.speaker; };
   const heard = [await talk("zeus"), await talk("bob")]; is("answers use the phone's voice, or the usual one", heard.join() === "zeus,asteria", heard);
   ws.send("forget"); await wait(200); await liv({ do: "hello" }); l = await log(); is("after forget, the phone's key is checked with Google again", l.some((x) => x.google), l);

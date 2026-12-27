@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { answer } from "./claude.js";
 import { moodOf } from "./mood.js";
+import { VOICES, known } from "./voices.js";
 import { loadCalendar, loadOutside, notes } from "./facts.js";
 
 const MAX_AUDIO = 1_500_000;          // about 45 seconds of 16 kHz sound
@@ -10,8 +11,6 @@ const KNOWN_FOR = 10 * 60_000;        // how long a phone's key is trusted befor
 const QUICK_FOR = 24 * 60 * 60_000;   // the same for the remote, which checks again in the background
 const CHAT_FOR = 10 * 60_000;         // follow-up questions work for this long
 const OUTSIDE_FOR = 15 * 60_000, CALENDAR_FOR = 15 * 60_000;
-
-const VOICES = ["asteria", "luna", "stella", "hera", "athena", "orion", "arcas", "perseus", "orpheus", "zeus", "helios", "angus"];
 
 /* an error whose words are fine to show on a screen */
 class Oops extends Error { constructor(status, text) { super(text); this.status = status; } }
@@ -51,6 +50,7 @@ export class Room extends DurableObject {
       body = { error: e instanceof Oops ? e.message : "Something went wrong. Try again." };
       if (!(e instanceof Oops)) console.error(e);
     }
+    if (body instanceof ArrayBuffer) return new Response(body, { headers: { ...cors(this.env), "Content-Type": "audio/mpeg" } });
     return Response.json(body, { status, headers: cors(this.env) });
   }
 
@@ -119,21 +119,28 @@ export class Room extends DurableObject {
       const min = Math.max(0, Math.min(1440, Number(q.minutes) || 0));
       out = { msg: { id, text: String(q.text).trim().slice(0, 280), at: now, until: min ? now + min * 60_000 : 0 } };
     } else if (q?.do === "remove" && id) out = { id };
-    else if (q?.do === "sample" && VOICES.includes(q.voice)) { if (this.remotes().length) await this.sample(q.voice); }
+    else if (q?.do === "sample" && known(q.voice)) {
+      if (q.here) return this.sample(q.voice); /* to listen on the phone */
+      if (this.remotes().length) { const sound = await this.sample(q.voice); this.tell({ type: "sample", fx: VOICES[q.voice].fx }, this.remotes()); this.tell(sound, this.remotes()); }
+    } else if (q?.do === "voices") return { favorites: (await this.ctx.storage.get("favorites")) || [] };
+    else if (q?.do === "favorite" && known(q.voice)) {
+      const list = ((await this.ctx.storage.get("favorites")) || []).filter((v) => v !== q.voice && known(v)); if (q.on === true) list.push(q.voice);
+      await this.ctx.storage.put("favorites", list); return { favorites: list };
+    }
     else if (q?.do !== "hello") throw new Oops(400, "Unknown request");
     if (out) this.tell({ type: "remote", do: q.do, ...out }, this.remotes());
     return { onFrame: this.remotes().length > 0 };
   }
 
-  /* Lets someone hear a voice on the frame. Each one is made once and kept, so listening again uses nothing up. */
+  /* A few words to hear a voice by. Each one is made once and kept, so listening again uses nothing up. */
   async sample(voice) {
-    let sound = await this.ctx.storage.get("sample." + voice);
+    let sound = await this.ctx.storage.get("hear." + voice);
     if (!sound) {
-      try { sound = await this.say(`Hi, I’m ${voice[0].toUpperCase() + voice.slice(1)}.`, voice); }
-      catch (e) { console.error(e); throw new Oops(502, "Couldn’t play that voice. The free daily allowance may be used up."); }
-      await this.ctx.storage.put("sample." + voice, sound);
+      try { sound = await this.say(`Hi, I’m ${voice[0].toUpperCase() + voice.slice(1)}. It’s snowing up at Bachelor.`, voice); }
+      catch (e) { console.error(e); throw new Oops(502, "Couldn’t make that voice. The free daily allowance may be used up. It starts over at 4 or 5 in the afternoon."); }
+      await this.ctx.storage.put("hear." + voice, sound);
     }
-    this.tell({ type: "sample" }, this.remotes()); this.tell(sound, this.remotes());
+    return sound;
   }
 
   /* Google can take minutes to answer, so the calendar is fetched ahead of time while a frame is connected */
@@ -217,15 +224,16 @@ export class Room extends DurableObject {
 
   /* The words are already on the screen, so a problem here only means silence */
   async say(text, voice) {
-    const speaker = VOICES.includes(voice) ? voice : this.env.VOICE || "asteria";
-    const res = await this.env.AI.run("@cf/deepgram/aura-1", { text, speaker, encoding: "mp3" }, { returnRawResponse: true });
+    const v = VOICES[voice];
+    const res = await this.env.AI.run(v.two ? "@cf/deepgram/aura-2-en" : "@cf/deepgram/aura-1", { text, speaker: v.as || voice, encoding: "mp3" }, { returnRawResponse: true });
     if (!res.ok) throw new Error("speech HTTP " + res.status);
     return res.arrayBuffer();
   }
   async speak(id, text, voice) {
     try {
-      const sound = await this.say(forVoice(text), voice);
-      this.tell({ type: "sound", id }); this.tell(sound);
+      const usual = known(this.env.VOICE) ? this.env.VOICE : "asteria"; let v = known(voice) ? voice : usual, sound;
+      try { sound = await this.say(forVoice(text), v); } catch (e) { if (!VOICES[v].two) throw e; console.error(e); v = usual; sound = await this.say(forVoice(text), v); }
+      this.tell({ type: "sound", id, fx: VOICES[v].fx }); this.tell(sound);
     } catch (e) { console.error(e); this.tell({ type: "silent", id }); }
   }
 }

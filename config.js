@@ -64,9 +64,21 @@ const CONFIG = {
   mogulBreaks: 30,      // at least this many minutes between bathroom breaks. 0 = never
   flakes: 10,           // snowflakes or raindrops in the animations. Fewer is easier on the frame
   voice: "asteria",     // who reads the answers, until one is picked on the phone
-  voices: {
-    asteria: "Woman, American", luna: "Woman, American", stella: "Woman, American", hera: "Woman, American", athena: "Woman, British",
-    orion: "Man, American", arcas: "Man, American", perseus: "Man, American", orpheus: "Man, American", zeus: "Man, American", helios: "Man, British", angus: "Man, Irish"
+  voices: {             // the same names are in voice-backend/src/voices.js. fx = an effect from voice-fx.js
+    women: {
+      pandora: "British, calm and breathy", theia: "Australian, expressive", amalthea: "Filipino, young and cheerful", janus: "Southern, smooth",
+      helena: "Raspy and friendly", delia: "Young, casual and breathy", cora: "Melodic and caring", aurora: "Cheerful and lively",
+      asteria: "American", luna: "American", stella: "American", hera: "American", athena: "British"
+    },
+    men: {
+      draco: "British, warm and deep", hyperion: "Australian, warm", apollo: "Casual and confident", aries: "Warm and lively",
+      jupiter: "Deep and expressive", hermes: "Expressive", pluto: "Deep and calm", atlas: "Older and upbeat",
+      orion: "American", arcas: "American", perseus: "American", orpheus: "American", zeus: "American", helios: "British", angus: "Irish"
+    },
+    others: {
+      bolt: ["Robot, male", "robot"], nova: ["Android, female", "android"], titan: ["Giant, male", "giant"], pip: ["Tiny and squeaky, female", "tiny"],
+      zorp: ["Alien, male", "alien"], dusty: ["Old radio, male", "radio"], wisp: ["Ghost, female", "ghost"], swarm: ["Many at once, female", "swarm"]
+    }
   },
   voiceUrl: "https://frame-voice.sammyjparsons.workers.dev"  // the voice assistant (voice-backend). Empty = off
 };
