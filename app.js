@@ -135,27 +135,65 @@ async function loadSki() {
   store.set("ski", S.ski); safe(drawSki); safe(drawToday); cams.forEach((c) => c.sync());
 }
 const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams(camView === "more" ? "more" : "all"); };
+/* lift map, placed from the resorts' trail maps. lifts: [name in the feed, label, top x, y, bottom x, y, label x, y, side]
+   temps go with the mountain's elev list, top to bottom: { at: temp x, y, text: label x, y, dot: spot on the mountain, feed: weather station } */
 const SHAPE = {
-  bachelor: { top: 40, ridge: "M0 300L70 262L150 232L230 196L300 150L352 84L388 40L424 78L470 132L540 178L620 226L704 270V300z", snow: "M300 150L352 84L388 40L424 78L470 132L436 122L410 142L384 116L356 146L330 134z", pts: [[388, 40], [310, 139], [96, 252]] },
-  willamette: { top: 66, ridge: "M0 300L90 268L170 224L250 170L316 104L356 66L404 88L470 146L560 206L640 250L704 274V300z", snow: "M250 170L316 104L356 66L404 88L470 146L520 180L430 168L380 186L330 166L290 184z", pts: [[356, 66], [254, 166], [110, 258]] }
+  bachelor: {
+    ridge: "M0 172L70 142L150 112L226 66L290 36L344 14L392 46L446 92L520 132L610 196L704 262V424H0z", face: "M344 14L392 46L446 92L520 132L610 196L704 262V424H470L436 300L404 180z",
+    lifts: [
+      [/^cloudchaser/i, "Cloudchaser", 234, 80, 18, 200, 8, 224, "start"], [/^sunrise/i, "Sunrise", 211, 188, 144, 279, 132, 284, "end"],
+      [/^summit/i, "Summit", 311, 48, 231, 181, 238, 128, "end"], [/^skyliner/i, "Skyliner", 309, 192, 228, 356, 216, 362, "end"],
+      [/^pine marten/i, "Pine Marten", 372, 192, 353, 356, 341, 366, "end"], [/^red/i, "Red Chair", 410, 238, 392, 356, 404, 362, "start"],
+      [/^outback/i, "Outback", 398, 184, 585, 313, 571, 334, "end"], [/^northwest/i, "Northwest", 442, 106, 688, 284, 702, 308, "end"]
+    ],
+    temps: [{ at: [412, 44], text: [498, 26], feed: "summit" }, { at: [324, 146], text: [324, 104], stack: true, feed: "pine" }, { at: [396, 412], text: [482, 394], dot: [372, 397], feed: "snowplot" }]
+  },
+  willamette: {
+    ridge: "M0 330L90 270L170 205L240 158L300 92L356 26L404 84L446 132L520 76L580 138L640 206L704 258V424H0z", face: "M356 26L404 84L446 132L520 76L580 138L640 206L704 258V424H480L420 220z",
+    lifts: [
+      [/^twilight/i, "Twilight", 212, 208, 170, 352, 170, 376, "middle"], [/^midway/i, "Midway", 268, 214, 250, 352, 250, 376, "middle"],
+      [/^eagle peak/i, "Eagle Peak", 354, 50, 335, 352, 335, 376, "middle"], [/^sleepy hollow/i, "Sleepy Hollow", 448, 316, 434, 352, 442, 376, "middle"],
+      [/^peak 2/i, "Peak 2", 520, 98, 620, 250, 620, 274, "middle"]
+    ],
+    temps: [{ at: [78, 44], text: [164, 26] }, { at: [366, 238], text: [366, 196], stack: true }, { at: [500, 392], text: [586, 374] }]
+  }
 };
+/* temp and gusts for each height: the resort's weather station when it is fresh, else the forecast */
+function skiTemps(m, s, sh) {
+  return m.elev.map(([name, ft], i) => {
+    const c = s.wx?.[i]?.current, l = s.rep?.stations?.[sh.temps[i].feed], x = l && l[l.length - 1];
+    if (x && x.temp_f != null && Date.parse(local() + "Z") - Date.parse(x.t) < 3 * 36e5) return { name, ft, t: x.temp_f, gust: okWind(x) ? x.wind_max_mph : null };
+    return { name, ft, t: c?.temperature_2m, gust: c?.wind_gusts_10m };
+  });
+}
+function liftMap(m, s, sh, lifts) {
+  const say = (x, y, t, o = "") => `<text x="${x}" y="${y}" ${o}>${t}</text>`;
+  const lines = sh.lifts.map(([re, label, x1, y1, x2, y2, lx, ly, side]) => {
+    const st = lifts.find((l) => re.test(l.name || ""))?.status || "", on = /^open/i.test(st), c = on ? "#8FD6F2" : "#7A8F9B", word = on ? "" : /hold/i.test(st) ? "on hold" : st.toLowerCase();
+    const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="${on ? c : "#0A1014"}" stroke="${c}" stroke-width="2"/>`;
+    return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${on ? 4 : 2.5}" stroke-linecap="round"${on ? "" : ' stroke-dasharray="3 8"'}/>${dot(x1, y1)}${dot(x2, y2)}`
+      + `<g text-anchor="${side}" fill="${on ? "#EAF2F5" : "#93A7B3"}">${say(lx, ly, label)}${word ? say(lx, ly + 18, esc(word), 'font-weight="400"') : ""}</g>`;
+  }).join("");
+  const temps = skiTemps(m, s, sh).map((v, i) => {
+    const p = sh.temps[i], [tx, ty] = p.text, gust = v.gust == null ? "" : `Gusts ${r(v.gust)} mph`, mut = 'font-weight="400" fill="#93A7B3"', ft = `${v.ft.toLocaleString()} ft`;
+    return `${p.dot ? `<circle cx="${p.dot[0]}" cy="${p.dot[1]}" r="5" fill="#EAF2F5"/>` : ""}<g fill="#EAF2F5">${say(...p.at, r(v.t) + (v.t == null ? "" : "°"), 'font-size="46" font-weight="300"')}`
+      + (p.stack ? say(tx, ty, esc(v.name)) + say(tx, ty + 62, gust || ft, mut) : say(tx, ty, `${esc(v.name)} <tspan ${mut}>${gust ? ft : ""}</tspan>`) + say(tx, ty + 20, gust || ft, mut)) + "</g>";
+  }).join("");
+  return `<svg role="img" aria-label="Lift map with temperatures" width="704" height="424" viewBox="0 0 704 424" style="display:block;margin-top:6px"><g font-family="Geist,sans-serif" font-size="16" font-weight="500"><path d="${sh.ridge}" fill="#15232C"/><path d="${sh.face}" fill="#1D313D"/>${lines}${temps}</g></svg>`;
+}
 function drawSki() {
   const m = CONFIG.mountains[S.mtn], s = S.ski[S.mtn] || {}, sh = SHAPE[S.mtn], rep = s.rep?.snow_report, notes = [];
   $("skname").textContent = m.name;
   $("skseg").innerHTML = Object.entries(CONFIG.mountains).map(([k, x]) => `<button type="button" data-mtn="${k}" aria-pressed="${k === S.mtn}">${esc(x.name)}</button>`).join("");
   const lifts = (s.rep?.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || "")));
   if (lifts.length) { const o = lifts.filter((l) => /^open/i.test(l.status || "")).length; notes.push(o ? `${o} of ${lifts.length} lifts open` : "Lifts closed"); }
-  let fl = null;
-  if (s.wx) { const w = s.wx[0], i = Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(local().slice(0, 13)))), v = w.hourly.freezing_level_height[i]; if (v != null) { fl = /ft/.test(w.hourly_units?.freezing_level_height || "") ? v : v * 3.28084; notes.push(`Freezing level ${Math.max(0, Math.round(fl / 100) * 100).toLocaleString()} ft`); } }
+  const tr = s.rep?.trails; if (tr?.winter_total && tr.winter_open != null) notes.push(`${tr.winter_open} of ${tr.winter_total} runs open`);
+  if (s.wx) { const w = s.wx[0], i = Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(local().slice(0, 13)))), v = w.hourly.freezing_level_height[i]; if (v != null) { const fl = /ft/.test(w.hourly_units?.freezing_level_height || "") ? v : v * 3.28084; notes.push(`Freezing level ${Math.max(0, Math.round(fl / 100) * 100).toLocaleString()} ft`); } }
   $("sknote").textContent = camView === "all" ? `Photos update every ${CONFIG.photoMinutes} minutes. Tap one to see it bigger.` : notes.join(" · ");
   if (camView === "more") safe(drawMore);
-  const hiE = m.elev[0][1], loE = m.elev[m.elev.length - 1][1]; let line = "";
-  if (fl != null && fl > loE && fl < hiE) { const y = 258 - (fl - loE) / (hiE - loE) * (258 - sh.top); line = `<path d="M0 ${y}H704" stroke="#FFB27A" stroke-width="2" stroke-dasharray="6 7"/><text x="704" y="${y - 10}" text-anchor="end" font-size="17" font-weight="500" fill="#FFB27A">Freezing level</text>`; }
-  const pts = m.elev.map(([n], i) => { const [x, y] = sh.pts[i]; return `<circle cx="${x}" cy="${y}" r="6" fill="#8FD6F2"/><text x="${i ? x - 16 : x + 16}" y="${i ? y - 4 : y + 2}" text-anchor="${i ? "end" : "start"}" font-size="17" font-weight="500" fill="#EAF2F5">${esc(n)}</text>`; }).join("");
-  const cards = m.elev.map(([n, ft], i) => { const c = s.wx?.[i]?.current; return `<div><span><b>${esc(n)}</b> ${ft.toLocaleString()} ft</span><strong>${c ? r(c.temperature_2m) + "°" : "–"}</strong>${c ? `Wind ${compass(c.wind_direction_10m)} ${r(c.wind_speed_10m)}, gusts ${r(c.wind_gusts_10m)}` : "Loading"}</div>`; }).join("");
   const d = s.wx?.[0]?.daily, max = d ? Math.max(4, ...d.snowfall_sum.map((v) => v || 0)) : 4;
   const bars = d ? d.time.map((t, i) => { const v = d.snowfall_sum[i] || 0; return `<div><b>${inch(v)}</b><i style="height:${v < .05 ? 3 : Math.max(5, Math.round(v / max * 60))}px;${v < .05 ? "background:var(--line)" : ""}"></i>${t === today() ? "Today" : dfmt(t, { weekday: "short" })}</div>`; }).join("") : "";
-  $("skleft").innerHTML = `<svg role="img" aria-label="Conditions by elevation" width="704" height="300" viewBox="0 0 704 300" style="display:block;margin-top:14px"><g font-family="Geist,sans-serif"><path d="${sh.ridge}" fill="#1B2D38"/><path d="${sh.snow}" fill="#DCE7ED"/>${line}${pts}</g></svg><div class="elevs">${cards}</div><h2 class="sh">New snow forecast at the summit</h2><div class="bars">${bars}</div>`;
+  $("skleft").innerHTML = `${liftMap(m, s, sh, lifts)}<h2 class="sh">New snow forecast at the summit</h2><div class="bars">${bars}</div>`;
   const c = rep?.computed || {}, h24 = c["24_hour"], h48 = c["48_hour"] == null ? h24 : Math.max(c["48_hour"], h24 || 0);
   let when = ""; if (rep?.date) { const t = rep.date.replace(" ", "T"), dd = t.slice(0, 10); when = ` · reported ${dd === today() ? "today" : dfmt(dd, { weekday: "long" })} at ${clock(t)}`; }
   $("sktot").innerHTML = `<h2 class="sh">Snow so far<span style="font-weight:400">${when}</span></h2><div class="tot">${[["24 hours", h24], ["48 hours", h48], ["7 days", c["7_day"]], ["Base depth", rep?.base_depth]].map(([a, b]) => `<div>${a}<b>${inch(b)}</b></div>`).join("")}</div>`;
