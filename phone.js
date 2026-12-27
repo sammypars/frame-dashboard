@@ -13,7 +13,7 @@ const CHOICES = {
   camSeconds: [[10, "10 sec"], [20, "20 sec"], [30, "30 sec"], [60, "1 min"]],
   homeAfterMinutes: [[2, "2 min"], [5, "5 min"], [15, "15 min"], [60, "1 hour"]]
 };
-let st = null, choices = { live: true, hide: [] }, keep = 0, saving = 0, edits = 0, sending = false, draftId = "";
+let st = null, choices = { live: true, hide: [] }, keep = 0, saving = 0, edits = 0, sending = false, draftId = "", lineAt = 0; const there = new Set(); /* messages the frame already has */
 Object.keys(CHOICES).forEach((k) => { choices[k] = CONFIG[k]; });
 
 async function ask(body) {
@@ -24,6 +24,19 @@ async function ask(body) {
     if (j.error) throw new Error(j.error); return j;
   } finally { clearTimeout(t); }
 }
+/* The fast way: straight to the frame over the voice assistant's open line. True if the frame has it.
+   Changes are always saved through ask() too, so if this fails they only take a little longer. */
+async function live(body) {
+  if (!CONFIG.voiceUrl) return false;
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+  try {
+    const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal });
+    return res.ok && !!(await res.json()).onFrame;
+  } catch (e) { return false; } finally { clearTimeout(t); }
+}
+/* on opening the page: gets the line ready, and says right away if the frame is on */
+async function hello() { if (document.hidden) return; if (await live({ do: "hello" })) { lineAt = Date.now(); online(true, "The frame is on"); } }
+function online(on, text) { $("online").className = on ? "on" : ""; $("online").lastElementChild.textContent = text; }
 let toastTimer; function toast(t, bad) { $("toast").textContent = t; $("toast").className = bad ? "bad" : ""; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, bad ? 5000 : 2200); }
 function out(t) { clearInterval(poll); $("app").hidden = true; $("out").hidden = false; $("outmsg").textContent = t; }
 
@@ -37,15 +50,17 @@ function draw() {
   const off = (p) => choices.hide.includes(p === "cams" ? "ski" : p);
   document.querySelectorAll("#pages button").forEach((b) => { b.hidden = off(b.dataset.p); });
   if (!st) return;
-  const gap = st.now - st.frameAt, on = st.frameAt && gap < 9e4;
-  $("online").className = on ? "on" : ""; $("online").lastElementChild.textContent = on ? "The frame is on" : st.frameAt ? `The frame was last on at ${time(st.frameAt)}` : "The frame hasn’t checked in lately";
-  const say = (m) => (m.seen ? `Tapped at ${time(m.seen)}` : m.until && m.until < st.now ? "Time ran out" : st.frameAt > m.at ? "On the frame" : on ? "Sending" : "Waiting for the frame");
+  const gap = st.now - st.frameAt, on = (st.frameAt && gap < 9e4) || Date.now() - lineAt < 3e4;
+  online(on, on ? "The frame is on" : st.frameAt ? `The frame was last on at ${time(st.frameAt)}` : "The frame hasn’t checked in lately");
+  const say = (m) => (m.seen ? `Tapped at ${time(m.seen)}` : m.until && m.until < st.now ? "Time ran out" : there.has(m.id) || st.frameAt > m.at ? "On the frame" : on ? "Sending" : "Waiting for the frame");
   $("msgs").innerHTML = st.msgs.slice().reverse().map((m) => `<div class="li"><div>${esc(m.text)}<small>${say(m)}</small></div><button type="button" data-rm="${esc(m.id)}" aria-label="Remove message: ${esc(m.text)}">Remove</button></div>`).join("");
 }
 async function save(part) {
   const old = Object.fromEntries(Object.keys(part).map((k) => [k, choices[k]]));
   choices = { ...choices, ...part }; saving++; draw(); let j;
-  try { j = await ask({ do: "save", settings: part }); toast("Saved"); } catch (e) { choices = { ...choices, ...old }; draw(); toast(e.message, true); }
+  const fast = live({ do: "save", settings: part }).then((ok) => { if (ok) toast("Changed on the frame"); return ok; });
+  try { j = await ask({ do: "save", settings: part }); if (!(await fast)) toast("Saved"); }
+  catch (e) { choices = { ...choices, ...old }; draw(); if (await fast) live({ do: "save", settings: old }); toast(e.message, true); }
   saving--; edits++; if (j) take(j); else refresh();
 }
 async function refresh() { if (saving || document.hidden) return; const n = edits; try { const j = await ask({ do: "get" }); if (n === edits && !saving) take(j); } catch (e) { if (!st) $("online").lastElementChild.textContent = "Couldn’t connect. Trying again."; } }
@@ -55,8 +70,8 @@ document.addEventListener("click", async (e) => {
   const g = b.closest("[data-set]");
   if (g) { const k = g.dataset.set, v = CHOICES[k].find(([x]) => String(x) === b.dataset.v)[0]; if (v !== choices[k]) save({ [k]: v }); }
   else if (b.closest("#keep")) { keep = +b.dataset.v; seg($("keep"), KEEP, keep); }
-  else if (b.dataset.p) { try { await ask({ do: "show", page: b.dataset.p }); toast(`Showing ${PAGES[b.dataset.p]} in a few seconds`); } catch (err) { toast(err.message, true); } }
-  else if (b.dataset.rm) { b.disabled = true; try { const j = await ask({ do: "remove", id: b.dataset.rm }); edits++; take(j); } catch (err) { b.disabled = false; toast(err.message, true); } }
+  else if (b.dataset.p) { try { if (await live({ do: "show", page: b.dataset.p })) { toast(`Showing ${PAGES[b.dataset.p]}`); return; } await ask({ do: "show", page: b.dataset.p }); toast(`Showing ${PAGES[b.dataset.p]} in a few seconds`); } catch (err) { toast(err.message, true); } }
+  else if (b.dataset.rm) { b.disabled = true; live({ do: "remove", id: b.dataset.rm }); try { const j = await ask({ do: "remove", id: b.dataset.rm }); edits++; take(j); } catch (err) { b.disabled = false; toast(err.message, true); } }
 });
 const ready = () => { $("go").disabled = sending || !$("text").value.trim(); };
 $("text").oninput = () => { draftId = ""; ready(); };
@@ -64,7 +79,8 @@ $("send").onsubmit = async (e) => {
   e.preventDefault(); const text = $("text").value.trim(); if (!text || sending) return;
   draftId = draftId || Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, "0")).join("");
   sending = true; ready(); $("go").textContent = "Sending"; $("text").readOnly = true;
-  try { const j = await ask({ do: "send", text, minutes: keep, id: draftId }); draftId = ""; $("text").value = ""; edits++; take(j); toast("Sent"); } catch (err) { toast(err.message, true); }
+  const id = draftId, fast = live({ do: "send", text, minutes: keep, id }).then((ok) => { if (ok) { there.add(id); toast("On the frame"); if (st) draw(); } return ok; });
+  try { const j = await ask({ do: "send", text, minutes: keep, id }); draftId = ""; $("text").value = ""; edits++; take(j); if (!(await fast)) toast("Sent"); } catch (err) { toast(err.message, true); }
   sending = false; $("text").readOnly = false; $("go").textContent = "Send to the frame"; ready();
 };
 let poll;
@@ -75,5 +91,5 @@ else {
   $("hide").innerHTML = ["weather", "calendar", "ski"].map((p) => `<label class="sw">${PAGES[p]}<input type="checkbox" role="switch" data-p="${p}"></label>`).join("");
   $("hide").onchange = () => save({ hide: [...document.querySelectorAll("#hide input")].filter((x) => !x.checked).map((x) => x.dataset.p) });
   $("live").onchange = () => save({ live: $("live").checked });
-  draw(); refresh(); poll = setInterval(refresh, 6000); document.addEventListener("visibilitychange", refresh);
+  draw(); refresh(); hello(); poll = setInterval(refresh, 6000); document.addEventListener("visibilitychange", () => { refresh(); hello(); });
 }

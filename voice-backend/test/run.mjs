@@ -40,6 +40,13 @@ try {
   is("model, effort and fallback are set", c.claude.model === "claude-opus-5-6" && c.claude.output_config.effort === "low" && c.claude.fallbacks === "default" && /server-side-fallback/.test(c.beta), c);
   if (process.env.SHOW) console.log(said);
 
+  ws.got.length = 0; const liv = async (b, h = {}) => { const r = await fetch(base + "/live", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, ...h }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  is("a wrong key can't change the frame", (await liv({ do: "show", page: "ski" }, { Authorization: "Bearer " + "b".repeat(32) })).status === 401 && !ws.got.length, ws.got);
+  is("hello says the frame is on, quietly", (await liv({ do: "hello" })).onFrame === true && !ws.got.length, ws.got);
+  await liv({ do: "show", page: "ski" }); await liv({ do: "save", settings: { homeCity: "eugene" } }); await liv({ do: "send", id: "abcdef123456", text: " Dinner ", minutes: 10 }); await liv({ do: "remove", id: "abcdef123456" }); await wait(200);
+  is("changes go straight to the frame", ws.got.map((x) => x.type + "." + x.do).join() === "remote.show,remote.save,remote.send,remote.remove" && ws.got[2].msg.text === "Dinner" && ws.got[2].msg.until > ws.got[2].msg.at, ws.got);
+  const odd = [await liv({ do: "x" }), await liv(null), await liv({ do: "send", id: "abcdef123456", text: "x".repeat(5000) })]; is("odd or huge changes are refused", odd.map((x) => x.status).join() === "400,400,413", odd);
+  await log(); ws.send("forget"); await wait(200); await liv({ do: "hello" }); l = await log(); is("after forget, the phone's key is checked with Google again", l.some((x) => x.google), l);
   ws.got.length = 0; await mode("search"); a = await typed("When is the game?"); is("a web search answer is cleaned up", a.answer === "The game is at seven tonight.", a);
   await mode("quiet"); a = await ask(new Uint8Array(64000), { "Content-Type": "audio/wav" }); is("silence is explained", a.status === 422 && ws.got.at(-1).type === "error", a);
   await mode("refusal"); a = await typed("x"); is("a refusal is polite", /can’t help/.test(a.answer), a);

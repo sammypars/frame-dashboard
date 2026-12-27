@@ -1,6 +1,7 @@
 "use strict";
 /* The phone's side of the frame: picks up choices and messages made on phone.html.
-   They travel through the same private Google script as the calendar (remote-script.gs). */
+   They are saved in the same private Google script as the calendar (remote-script.gs), which the frame checks
+   every few seconds. When the voice assistant is on, its open line (voice.js) also brings them right away. */
 const remoteLink = () => { const m = store.get("calUrl", "").match(/^https:\/\/script\.google\.com\/.*\/s\/([\w-]+)\/exec\?(?:.*&)?key=([\w-]+)/); return m ? { id: m[1], key: m[2] } : null; };
 async function ask(body, wait = 30000) {
   const l = remoteLink(); if (!l) throw new Error("Connect the calendar first");
@@ -44,11 +45,21 @@ function showPage(p) {
 }
 
 /* ---------- messages ---------- */
-const tapped = new Set(); let upNow = null, msgList = [];
+/* early = messages that came over the open line before Google had them, gone = removed the same way */
+const tapped = new Set(), early = new Map(), gone = new Set(); let upNow = null, msgList = [];
 function takeMessages(j) {
-  msgList = j.msgs.filter((m) => !m.seen && (!m.until || m.until > j.now));
+  const all = j.msgs.slice();
+  early.forEach((x, id) => { if (all.some((m) => m.id === id) || Date.now() - x.got > 6e4) early.delete(id); else all.push(x.m); });
+  msgList = all.filter((m) => !m.seen && !gone.has(m.id) && (!m.until || m.until > j.now));
   msgList.filter((m) => tapped.has(m.id)).forEach((m) => ask({ do: "seen", id: m.id }).catch(() => {})); /* the first try didn't get through */
   drawMessage();
+}
+/* a change straight from the phone; the usual check finds the saved copy later and changes nothing */
+function takeLive(q) {
+  if (q.do === "save") takeChoices({ ...store.get("choices", {}), ...q.settings });
+  else if (q.do === "show") showPage(q.page);
+  else if (q.do === "send") { if (tapped.has(q.msg.id) || msgList.some((m) => m.id === q.msg.id)) return; early.set(q.msg.id, { m: q.msg, got: Date.now() }); msgList.push(q.msg); drawMessage(); }
+  else if (q.do === "remove") { gone.add(q.id); early.delete(q.id); msgList = msgList.filter((m) => m.id !== q.id); drawMessage(); }
 }
 function drawMessage() {
   const l = msgList.filter((m) => !tapped.has(m.id)), m = l[0]; $("msg").hidden = !m; upNow = m || null; if (!m) return;
@@ -71,6 +82,7 @@ async function pair(fresh) {
   try {
     if (!remoteLink()) throw new Error("Connect the calendar first");
     const [j] = await Promise.all([ask({ do: "pair", fresh: !!fresh }), qrTool()]), q = qrcode(0, "M");
+    if (fresh && vws && vws.readyState === 1) vws.send("forget");
     q.addData(`${new URL("phone.html", location.href).href.split(/[?#]/)[0]}#${remoteLink().id}.${j.phoneKey}`); q.make();
     $("pairqr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $("phx").disabled = false;
     $("pairtext").innerHTML = `${fresh ? "Phones that were connected before no longer work.<br><br>" : ""}Point your phone’s camera at the code and open the link.<br><br>To keep it handy, use Share, then Add to Home Screen. Anyone with the link can change this screen and send it messages.`;

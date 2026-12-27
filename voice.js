@@ -19,6 +19,7 @@ function vConnect() {
 }
 
 function vTake(m) {
+  if (m.type === "remote") { takeLive(m); return; }
   if (m.id === VO.closed) return;
   if (m.id !== VO.id) vQuiet();
   VO.id = m.id;

@@ -30,7 +30,7 @@ function doPost(e) {
       const text = String(q.text || "").trim().slice(0, 280), min = Math.max(0, Math.min(1440, Number(q.minutes) || 0));
       if (!text) return remoteReply({ error: "Write a message first" });
       /* a phone that retries after a bad connection sends the same id, so it can't post twice */
-      const id = /^[a-z0-9]{8,20}$/.test(q.id) ? q.id : Utilities.getUuid().slice(0, 8);
+      const id = typeof q.id === "string" && /^[a-z0-9]{8,20}$/.test(q.id) ? q.id : Utilities.getUuid().slice(0, 8);
       if (!st.msgs.some(function (m) { return m.id === id; })) st.msgs.push({ id: id, text: text, at: now, until: min ? now + min * 60000 : 0 });
     } else if (who === "phone" && q.do === "remove") {
       st.msgs = st.msgs.filter(function (m) { return m.id !== q.id; });

@@ -6,6 +6,7 @@ import { loadCalendar, loadOutside, notes } from "./facts.js";
 
 const MAX_AUDIO = 1_500_000;          // about 45 seconds of 16 kHz sound
 const KNOWN_FOR = 10 * 60_000;        // how long a phone's key is trusted before asking Google again
+const QUICK_FOR = 24 * 60 * 60_000;   // the same for the remote, which checks again in the background
 const CHAT_FOR = 10 * 60_000;         // follow-up questions work for this long
 const OUTSIDE_FOR = 15 * 60_000, CALENDAR_FOR = 15 * 60_000;
 
@@ -17,7 +18,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (request.headers.get("Origin") !== env.SITE) return new Response("Not found", { status: 404 });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
-    const ok = (path === "/frame" && request.headers.get("Upgrade") === "websocket") || (path === "/ask" && request.method === "POST");
+    const ok = (path === "/frame" && request.headers.get("Upgrade") === "websocket") || ((path === "/ask" || path === "/live") && request.method === "POST");
     if (!ok) return new Response("Not found", { status: 404, headers: cors(env) });
     return env.ROOM.get(env.ROOM.idFromName("home")).fetch(request);
   }
@@ -38,9 +39,10 @@ export class Room extends DurableObject {
   }
 
   async fetch(request) {
-    if (new URL(request.url).pathname === "/frame") return this.connect(request);
+    const path = new URL(request.url).pathname;
+    if (path === "/frame") return this.connect(request);
     let status = 200, body;
-    try { body = await this.ask(request); }
+    try { body = await (path === "/live" ? this.live(request) : this.ask(request)); }
     catch (e) {
       status = e instanceof Oops ? e.status : 500;
       body = { error: e instanceof Oops ? e.message : "Something went wrong. Try again." };
@@ -59,10 +61,14 @@ export class Room extends DurableObject {
   async checkFrame(key) { return !!key && (await hash(key)) === (await hash(this.link().key)); }
 
   /* The Google script already knows which phones are connected, so ask it */
-  async checkPhone(key) {
+  async checkPhone(key, quick) {
     if (!/^[\w-]{16,100}$/.test(key || "")) throw new Oops(401, "Connect this phone to the frame first.");
     const id = await hash(key), known = await this.ctx.storage.get("phone"), now = Date.now();
     if (known?.id === id && now - known.at < KNOWN_FOR) return;
+    /* the remote shouldn't wait for Google, so a phone seen in the last day goes ahead while it is checked again */
+    if (quick && known?.id === id && now - known.at < QUICK_FOR) {
+      this.ctx.waitUntil(this.checkPhone(key).catch(async (e) => { if (e.status === 401) await this.ctx.storage.delete("phone"); })); return;
+    }
     this.wrong = this.wrong.filter((t) => now - t < KNOWN_FOR);
     if (this.wrong.length >= 20) throw new Oops(429, "Too many tries. Wait 10 minutes.");
     let j;
@@ -85,10 +91,31 @@ export class Room extends DurableObject {
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 1000);
     return new Response(null, { status: 101, webSocket: mine, headers: { "Sec-WebSocket-Protocol": "frame" } });
   }
+  /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
+  async webSocketMessage(ws, m) { if (m === "forget") await this.ctx.storage.delete("phone"); }
   webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   webSocketError() {}
   frames() { return this.ctx.getWebSockets().filter((w) => w.readyState === 1); }
   tell(x) { for (const w of this.frames()) try { w.send(x instanceof ArrayBuffer ? x : JSON.stringify(x)); } catch (e) {} }
+
+  /* ---------- the phone remote ---------- */
+  /* Passes a change straight to the frame. Nothing is kept here: the phone also saves it in the Google
+     script, which the frame still checks, so a change that misses this way shows up a little later. */
+  async live(request) {
+    await this.checkPhone((request.headers.get("Authorization") || "").replace(/^Bearer /, ""), true);
+    const raw = await request.text(); if (raw.length > 4000) throw new Oops(413, "That was too long.");
+    let q; try { q = JSON.parse(raw); } catch (e) {}
+    const now = Date.now(), id = typeof q?.id === "string" && /^[a-z0-9]{8,20}$/.test(q.id) ? q.id : ""; let out = null;
+    if (q?.do === "save" && q.settings && typeof q.settings === "object") out = { settings: q.settings };
+    else if (q?.do === "show") out = { page: String(q.page || "").slice(0, 20) };
+    else if (q?.do === "send" && id && String(q.text || "").trim()) {
+      const min = Math.max(0, Math.min(1440, Number(q.minutes) || 0));
+      out = { msg: { id, text: String(q.text).trim().slice(0, 280), at: now, until: min ? now + min * 60_000 : 0 } };
+    } else if (q?.do === "remove" && id) out = { id };
+    else if (q?.do !== "hello") throw new Oops(400, "Unknown request");
+    if (out) this.tell({ type: "remote", do: q.do, ...out });
+    return { onFrame: this.frames().length > 0 };
+  }
 
   /* Google can take minutes to answer, so the calendar is fetched ahead of time while a frame is connected */
   async alarm() {
