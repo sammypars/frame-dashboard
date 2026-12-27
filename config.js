@@ -14,10 +14,10 @@ const CONFIG = {
       name: "Mt. Bachelor", lat: 43.9792, lon: -121.6886, file: "mtbachelor.json",
       elev: [["Summit", 9065], ["Pine Marten", 7800], ["Base", 6300]],
       /* yt = live YouTube video id, mtn = photo id on the resort's camera service, img = photo address,
-         night = lit up after dark, so keep it live, more = only on the Webcams page.
+         more = only on the Webcams page.
          New ids: youtube.com/@mtbachelor/streams and mtbachelor.com/the-mountain/webcams */
       cams: [
-        { name: "Snow stake", where: "West Village, 6,300 ft", yt: "ORlXPRywWd4", mtn: 14, night: true },
+        { name: "Snow stake", where: "West Village, 6,300 ft", yt: "ORlXPRywWd4", mtn: 14 },
         { name: "Mid-mountain", where: "Pine Marten Lodge, 7,800 ft", yt: "lyN2JG7zowo" },
         { name: "Cloudchaser", where: "Top of the lift", yt: "gAftCYziGW4" },
         { name: "Top of Sunrise", where: "Top of the lift", yt: "qWKldmEMpbo" },
@@ -45,6 +45,9 @@ const CONFIG = {
       ]
     }
   },
+  camSeconds: 10,       // slideshow: how long each webcam stays up
+  gridEvery: 3,         // slideshow: show the grid after this many webcams
+  slideshowMinutes: 30, // slideshow: goes back to Home after this long
   photoMinutes: 5,      // how often webcam photos refresh
   weatherMinutes: 15,
   calendarMinutes: 5,
