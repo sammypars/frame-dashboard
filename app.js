@@ -46,8 +46,8 @@ const S = {
   wx: store.get("wx", {}), ski: store.get("ski", {}), cal: store.get("cal", null), calErr: "", live: store.get("live", true), ok: Date.now()
 };
 if (!CONFIG.mountains[S.mtn]) S.mtn = "bachelor";
-async function getJSON(u) {
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
+async function getJSON(u, wait = 25000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), wait);
   try { const res = await fetch(u, { signal: c.signal }); if (!res.ok) throw new Error("HTTP " + res.status); return await res.json(); } finally { clearTimeout(t); }
 }
 /* a drawing error on one screen must never blank the others */
@@ -221,9 +221,9 @@ async function loadCal() {
   const u = store.get("calUrl", ""); if (!u) { S.cal = null; drawCal(); return; }
   try {
     const url = new URL(u); url.searchParams.set("from", addDays(today().slice(0, 8) + "01", -7)); url.searchParams.set("to", addDays(today(), 45));
-    const j = await getJSON(url.href); if (j.error) throw new Error(j.error); if (!Array.isArray(j.events)) throw new Error("No events in the reply");
+    const j = await getJSON(url.href, 120000); if (j.error) throw new Error(j.error); if (!Array.isArray(j.events)) throw new Error("No events in the reply");
     S.cal = { events: j.events }; S.calErr = ""; store.set("cal", S.cal);
-  } catch (e) { S.calErr = String(e.message || e); }
+  } catch (e) { S.calErr = String(e.message || e); console.warn("calendar: " + S.calErr); }
   drawCal();
 }
 /* an event covers a day if it overlaps it; all-day events end on the morning after */
