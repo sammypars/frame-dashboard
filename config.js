@@ -57,6 +57,11 @@ const CONFIG = {
   remoteSeconds: 10,    // how often the frame checks for changes and messages from the phone
   volume: 80,           // how loud Claude talks, 0 to 100. The sliders on the frame and phone win over this
   answerSeconds: 3,     // how long an answer stays up after Claude finishes talking
+  mogul: true,          // the little assistant on Home. He can also be turned off in Settings on the frame
+  season: "auto",       // what he's made of and wears: auto follows the date, or "winter", "spring", "summer", "fall"
+  mogulRests: 60,       // about how many seconds he sits still between walks
+  mogulSleeps: [22, 7], // asleep from 10 PM to 7 AM
+  flakes: 10,           // snowflakes or raindrops in the animations. Fewer is easier on the frame
   voice: "asteria",     // who reads the answers, until one is picked on the phone
   voices: {
     asteria: "Woman, American", luna: "Woman, American", stella: "Woman, American", hera: "Woman, American", athena: "Woman, British",

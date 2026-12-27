@@ -19,6 +19,9 @@ globalThis.fetch = async (input, init) => {
     if (mode === "badkey") return J({ type: "error", error: { type: "authentication_error", message: "no" } }, 401);
     const M = (content, stop_reason = "end_turn") => J({ id: "msg_1", type: "message", role: "assistant", model: b.model, content, stop_reason, usage: { input_tokens: 1, output_tokens: 1 } });
     if (mode === "refusal") return M([], "refusal");
+    if (mode === "scene") return M([{ type: "text", text: "Snowing, obviously. I had a hand in it.\n[scene: weather bend]" }]);
+    if (mode === "timer") return M([{ type: "text", text: "Ten minutes, starting now.\n[timer: 600 Pasta]" }]);
+    if (mode === "odd") return M([{ type: "text", text: "Hello there.\n[scene: <img src=x>]\n[timer: 99999999 x]" }]);
     if (mode === "slow") await new Promise((r) => setTimeout(r, 1500));
     if (mode === "search") { if (b.messages.at(-1).role === "user") return M([{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "x" } }], "pause_turn"); return M([{ type: "text", text: "Let me look." }, { type: "web_search_tool_result", tool_use_id: "s1", content: [] }, { type: "text", text: "The game is " }, { type: "text", text: "at **seven** tonight." }]); }
     return M([{ type: "thinking", thinking: "", signature: "x" }, { type: "text", text: "Mt. Bachelor picked up six inches of new snow overnight, and it’s 31 degrees and still snowing. The base is 41 inches." }]);

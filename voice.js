@@ -10,7 +10,7 @@ function vConnect() {
   let ws; try { ws = new WebSocket(CONFIG.voiceUrl.replace(/^http/, "ws") + "/frame", ["frame", "key." + l.key]); } catch (e) { console.warn("voice: " + e.message); return; }
   vws = ws; ws.binaryType = "arraybuffer";
   ws.onopen = () => {
-    vMisses = 0; vHeard = Date.now(); ws.send("remote");
+    vMisses = 0; vHeard = Date.now(); ws.send("remote"); if (CONFIG.mogul && store.get("mogul", true)) ws.send("mogul"); /* he can do animations and timers */
     /* a dead Wi-Fi connection can look open, so check that something answers */
     clearInterval(vPing); vPing = setInterval(() => { if (Date.now() - vHeard > 75000) ws.close(); else if (ws.readyState === 1) ws.send("ping"); }, 25000);
   };
@@ -20,15 +20,21 @@ function vConnect() {
 
 function vTake(m) {
   if (m.type === "remote") { takeLive(m); return; }
-  if (m.type === "sample") { if ($("ans").hidden) { vQuiet(); VO.sound = "sample"; } return; } /* never talks over an answer */
+  if (m.type === "sample") { if (!vOpen()) { vQuiet(); VO.sound = "sample"; } return; } /* never talks over an answer */
+  if (m.timer !== undefined && m.type === "answer") safe(() => Timer.set(m.timer)); /* even if the answer was closed early */
   if (m.id === VO.closed) return;
   if (m.id !== VO.id) vQuiet();
-  VO.id = m.id;
-  if (m.type === "thinking") vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90);
-  else if (m.type === "answer") vShow("Claude", m.question, m.text, 60);
-  else if (m.type === "error") vShow("Sorry", "", m.text, 12);
+  VO.id = m.id; if (m.type === "thinking" && m.question) store.set("asks", [...store.get("asks", []), Date.now()].slice(-20)); /* for his mood */
+  if (m.type === "thinking") { if (vMogul(() => Mogul.think(m.question, m.mood || ""), 90)) return; vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90); }
+  else if (m.type === "answer") { VO.last = m; if (vMogul(() => Mogul.answer(m), 60)) return; vShow("Mogul", m.question, m.text, 60); }
+  else if (m.type === "error") { if (vMogul(() => Mogul.answer(m), 12)) return; vShow("Sorry", "", m.text, 12); }
   else if (m.type === "sound") VO.sound = true;
+  else if (m.type === "silent") Mogul.doneTalking();
 }
+/* an answer is up: in Mogul's bubble, as an animation, or on the big page */
+const vOpen = () => !$("ans").hidden || Mogul.open;
+/* let Mogul have it. If he can't, or something breaks, the big page still works */
+function vMogul(fn, seconds) { let ok = false; try { ok = fn(); } catch (e) { console.error(e); Mogul.leave(); } if (ok) { $("ans").hidden = true; wake(); vHideIn(seconds); } return ok; }
 function vShow(head, question, text, seconds) {
   $("ans").hidden = false; $("ans").classList.toggle("busy", !text);
   $("answho").textContent = head; $("ansq").textContent = question || "";
@@ -38,15 +44,15 @@ function vShow(head, question, text, seconds) {
 }
 function vHideIn(s) { clearTimeout(VO.hide); VO.hide = setTimeout(vClose, s * 1000); }
 function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; }
-function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; }
+function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; Mogul.close(); }
 
 function vPlay(buf) {
-  const sample = VO.sound === "sample"; if (!VO.sound || (!sample && $("ans").hidden)) return; VO.sound = false;
+  const sample = VO.sound === "sample"; if (!VO.sound || (!sample && !vOpen())) return; VO.sound = false;
   VO.url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" })); player.src = VO.url; if (!sample) vHideIn(180);
-  player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "NotAllowedError") $("ansplay").hidden = false; vHideIn(60); });
+  player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "NotAllowedError") { if (Mogul.open && VO.last) { Mogul.leave(); vShow("Mogul", VO.last.question, VO.last.text, 60); } $("ansplay").hidden = false; } vHideIn(60); });
 }
-player.onended = () => { if (!$("ans").hidden) { VO.over = true; vHideIn(CONFIG.answerSeconds); } };
-player.onerror = () => { if (VO.url && !$("ans").hidden) vHideIn(60); };
+player.onended = () => { Mogul.doneTalking(); if (vOpen()) { VO.over = true; vHideIn(CONFIG.answerSeconds); } };
+player.onerror = () => { if (VO.url && vOpen()) vHideIn(60); };
 $("ansx").onclick = vClose;
 $("ansplay").onclick = () => { $("ansplay").hidden = true; player.play().catch(() => {}); };
 
@@ -65,15 +71,20 @@ $("vol").querySelector("button").onclick = () => volOpen(!$("vol").classList.con
 $("vol").hidden = !CONFIG.voiceUrl; showVolume();
 
 /* ---------- Settings: is there a speaker? Two soft notes. ---------- */
-function testSound() {
-  const rate = 22050, n = rate * 1.2, v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+/* notes one after another, half a second each, as a sound file */
+function tones(hz) {
+  const rate = 22050, n = rate * (hz.length * .5 + .2), v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   put(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); put(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, "data"); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) { const t = i / rate, k = t < .5 ? t : t - .5; v.setInt16(44 + i * 2, 14000 * Math.sin(2 * Math.PI * (t < .5 ? 523 : 659) * t) * Math.min(1, k * 60) * Math.exp(-4 * k), true); }
-  vQuiet(); VO.url = URL.createObjectURL(new Blob([v.buffer], { type: "audio/wav" })); player.src = VO.url;
+  for (let i = 0; i < n; i++) { const t = i / rate, m = Math.min(hz.length - 1, Math.floor(t * 2)), k = t - m / 2; v.setInt16(44 + i * 2, 14000 * Math.sin(2 * Math.PI * hz[m] * t) * Math.min(1, k * 60) * Math.exp(-4 * k), true); }
+  return URL.createObjectURL(new Blob([v.buffer], { type: "audio/wav" }));
+}
+function testSound() {
+  vQuiet(); VO.url = tones([523, 659]); player.src = VO.url;
   $("setmsg").textContent = "Playing two notes. If you hear nothing, turn up the frame’s volume.";
   player.play().catch((e) => { $("setmsg").textContent = "The sound couldn’t play: " + e.message; });
 }
 $("setsound").onclick = testSound;
 addEventListener("online", () => { vMisses = 0; if (!vws) vConnect(); });
+Timer.tick();
 vConnect();

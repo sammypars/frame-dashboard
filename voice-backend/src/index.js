@@ -2,6 +2,7 @@
    Setup steps are in README.md. */
 import { DurableObject } from "cloudflare:workers";
 import { answer } from "./claude.js";
+import { moodOf } from "./mood.js";
 import { loadCalendar, loadOutside, notes } from "./facts.js";
 
 const MAX_AUDIO = 1_500_000;          // about 45 seconds of 16 kHz sound
@@ -96,7 +97,7 @@ export class Room extends DurableObject {
   /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
   async webSocketMessage(ws, m) {
     if (m === "forget") await this.ctx.storage.delete("phone");
-    else if (m === "remote") ws.serializeAttachment({ remote: true }); /* this frame is new enough for the remote */
+    else if (m === "remote" || m === "mogul") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* this frame is new enough for the remote */
   }
   webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   webSocketError() {}
@@ -178,7 +179,9 @@ export class Room extends DurableObject {
       else { this.tell({ type: "thinking", id, question: "" }); shown = true; question = await this.hear(body); }
       question = question.trim().slice(0, 1000);
       if (!question) throw new Oops(422, "I didn’t catch that. Try again a little closer.");
-      this.tell({ type: "thinking", id, question }); shown = true;
+      const asks = (await this.ctx.storage.get("asks")) || [], mood = moodOf(asks);
+      await this.ctx.storage.put("asks", [...asks, Date.now()].slice(-20));
+      this.tell({ type: "thinking", id, question, mood }); shown = true;
 
       const now = Date.now();
       const old = await this.ctx.storage.get("outside");
@@ -188,11 +191,12 @@ export class Room extends DurableObject {
       if (now - (calendar?.at || 0) > CALENDAR_FOR) this.ctx.waitUntil(this.refreshCalendar());
       const turns = ((await this.ctx.storage.get("turns")) || []).filter((t) => now - t.at < CHAT_FOR).slice(-6);
 
-      let text;
-      try { text = await answer(this.env, notes(outside, calendar), turns, question); }
+      const able = this.frames().some((w) => w.deserializeAttachment()?.mogul); let said;
+      try { said = await answer(this.env, notes(outside, calendar), turns, question, { able, mood }); }
       catch (e) { console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
+      const { text } = said;
       await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);
-      this.tell({ type: "answer", id, question, text });
+      this.tell({ type: "answer", id, question, mood, ...said });
       const frames = this.frames().length;
       if (frames) this.ctx.waitUntil(this.speak(id, text, new URL(request.url).searchParams.get("voice")));
       return { question, answer: text, onFrame: frames > 0 };

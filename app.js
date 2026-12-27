@@ -403,7 +403,7 @@ function go(i) {
   if (camView && Math.max(0, Math.min(3, i)) !== 3) showCams("");
   S.screen = Math.max(0, Math.min(3, i)); $("pager").style.transform = `translateX(${-1280 * S.screen}px)`;
   SCREENS.forEach((id, n) => { $(id).inert = n !== S.screen; }); document.querySelectorAll("nav button").forEach((b, n) => (n === S.screen ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
-  cams.forEach((c) => c.sync());
+  cams.forEach((c) => c.sync()); dispatchEvent(new Event("screen"));
 }
 let swiped = 0;
 function swipe(el, fn, stop) {
@@ -428,13 +428,13 @@ ck.addEventListener("pointerdown", () => { hold = setTimeout(openSet, 900); });
 ["pointerup", "pointerleave", "pointercancel"].forEach((n) => ck.addEventListener(n, () => clearTimeout(hold)));
 ck.addEventListener("keydown", (e) => { if (e.key === "Enter") openSet(); });
 ck.addEventListener("contextmenu", (e) => e.preventDefault());
-function openSet() { $("calurl").value = store.get("calUrl", ""); $("livev").checked = S.live; $("setmsg").textContent = S.calErr ? "Last try failed: " + S.calErr : ""; $("set").hidden = false; }
+function openSet() { $("calurl").value = store.get("calUrl", ""); $("livev").checked = S.live; $("mogulv").checked = store.get("mogul", true); $("setmsg").textContent = S.calErr ? "Last try failed: " + S.calErr : ""; $("set").hidden = false; }
 $("setx").onclick = () => { $("set").hidden = true; };
 const goodLink = (u) => !u || /^https:\/\/script\.google\.com\/.+/.test(u);
 $("set").firstElementChild.onsubmit = async (e) => {
   e.preventDefault(); const u = $("calurl").value.trim();
   if (!goodLink(u)) { $("setmsg").textContent = "That should start with https://script.google.com/"; return; }
-  store.set("calUrl", u); S.live = $("livev").checked; store.set("live", S.live); cams.forEach((c) => { c.bad = {}; c.sync(); });
+  store.set("calUrl", u); S.live = $("livev").checked; store.set("live", S.live); store.set("mogul", $("mogulv").checked); Mogul.sync(); cams.forEach((c) => { c.bad = {}; c.sync(); });
   $("setmsg").textContent = u ? "Checking your calendar" : ""; S.calErr = ""; await loadCal();
   if (S.calErr) $("setmsg").textContent = "Couldn’t connect: " + S.calErr; else $("set").hidden = true;
 };

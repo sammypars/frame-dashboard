@@ -1,0 +1,83 @@
+/* Mogul, the animated assistant (mogul.js), and the full-screen answers (scenes.js).
+   The frame is slow, so things only move with transform and opacity, and he holds still between trips. */
+#mogul{position:absolute;left:-42px;top:-96px;width:84px;height:98px;cursor:pointer}
+#mogul>div,#mogul .mg{width:100%;height:100%}
+#mbub{position:absolute;padding:14px 22px;border-radius:24px 24px 24px 6px;background:var(--ink);color:var(--bg);font-size:27px;line-height:1.28;text-align:left;transform-origin:0 100%;animation:scPop .28s ease-out;overflow-wrap:anywhere}
+#mbub.sm{padding:10px 18px;font-size:21px}#mbub.q{background:var(--surf);color:var(--ink);font-size:23px}
+#mtimer{position:absolute;right:44px;top:740px;height:48px;padding:0 22px;border-radius:24px;background:var(--surf);font-size:20px;font-weight:500}#mtimer b{font-weight:500;color:var(--ice);margin-left:10px}
+
+/* poses */
+.mg{width:100%;height:100%}
+.mg.climb-hold .fc{display:none}.mg.climb-hold .aL{transform:rotate(118deg)}.mg.climb-hold .aR{transform:rotate(-118deg) translateY(-12px)}
+.mg svg{display:block;overflow:visible;width:100%;height:100%}
+.mg .aL{transform-origin:25px 84px}.mg .aR{transform-origin:95px 84px}
+.mg .lL{transform-origin:46px 116px}.mg .lR{transform-origin:74px 116px}
+.mg .bd{transform-origin:60px 122px}.mg .ey{transform-origin:60px 78px}.mg .mt{transform-origin:60px 95px}
+.mg .talk,.mg .shut,.mg .umb,.mg .gog,.mg .shd,.mg .pen,.mg .zz,.mg .dots,.mg .oh{display:none}
+.mg.idle .bd,.mg.talk-on .bd,.mg.wave .bd,.mg.think .bd{animation:mgBreathe 3.2s ease-in-out infinite}.mg.blink .ey{transform:scaleY(.08)}
+.mg.p-umbrella .umb,.mg.p-goggles .gog,.mg.p-shades .shd,.mg.p-pencil .pen{display:inline}
+.mg.p-umbrella .aR{transform:rotate(-128deg)}
+.mg.p-pencil .aR{transform:rotate(-62deg)}
+.mg.walk .lL,.mg.push .lL{animation:mgLeg .52s ease-in-out infinite}.mg.walk .lR,.mg.push .lR{animation:mgLeg .52s ease-in-out -.26s infinite}
+.mg.walk .bd,.mg.push .bd{animation:mgBob .26s ease-in-out infinite alternate}
+.mg.walk .aL{animation:mgSwing .52s ease-in-out infinite}.mg.walk .aR{animation:mgSwing .52s ease-in-out -.26s infinite}
+.mg.push .aL{transform:translate(46px,8px) rotate(-70deg)}.mg.push .aR{transform:rotate(-66deg)}
+.mg.climb .fc{display:none}.mg.climb .aL{animation:mgReachL .6s ease-in-out infinite}.mg.climb .aR{animation:mgReachR .6s ease-in-out infinite}
+.mg.climb .lL{animation:mgStep .6s ease-in-out -.3s infinite}.mg.climb .lR{animation:mgStep .6s ease-in-out infinite}
+.mg.climb .bd{animation:mgSway .6s ease-in-out infinite}
+.mg.hop .aL{transform:rotate(100deg)}.mg.hop .aR{transform:rotate(-100deg)}.mg.hop .lL{transform:rotate(24deg) translateY(-4px)}.mg.hop .lR{transform:rotate(-24deg) translateY(-4px)}
+.mg.hop .smile,.mg.talk-on .smile,.mg.wave .smile,.mg.float .smile{display:none}.mg.hop .oh,.mg.float .oh{display:inline}
+.mg.float .aR{transform:rotate(-128deg)}.mg.float .umb{display:inline}.mg.float .lL{animation:mgLeg 1.4s ease-in-out infinite}.mg.float .lR{animation:mgLeg 1.4s ease-in-out -.7s infinite}
+.mg.talk-on .talk,.mg.wave .talk{display:inline}.mg.talk-on .talk,.mg.wave .talk{transform-origin:60px 95px;animation:mgTalk .34s ease-in-out infinite alternate}
+.mg.talk-on .aL{animation:mgGest 1.3s ease-in-out infinite}
+.mg.wave .aR{animation:mgWave .7s ease-in-out infinite}
+.mg.think .aR{transform:rotate(96deg) translate(0,-10px)}.mg.think .ey{animation:none;transform:translate(3px,-5px)}.mg.think .dots{display:inline}
+.mg.think .dots circle{animation:mgDot 1.2s ease-in-out infinite}.mg.think .dots circle:nth-child(2){animation-delay:.2s}.mg.think .dots circle:nth-child(3){animation-delay:.4s}
+.mg.sit .lL{transform:translateY(4px) rotate(14deg)}.mg.sit .lR{transform:translateY(4px) rotate(-14deg);animation:mgKick 1.6s ease-in-out 5}
+.mg.sleep .open,.mg.sleep .smile{display:none}.mg.sleep .shut,.mg.sleep .zz{display:inline}.mg.sleep .ey{animation:none}
+.mg.sleep .bd{transform:scale(1.03,.95)}
+@keyframes mgBreathe{50%{transform:scale(1.015,.975)}}
+@keyframes mgLeg{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}
+@keyframes mgSwing{0%,100%{transform:rotate(26deg)}50%{transform:rotate(-26deg)}}
+@keyframes mgBob{from{transform:translateY(1px) scale(1.01,.98)}to{transform:translateY(-4px)}}
+@keyframes mgReachL{0%,100%{transform:rotate(118deg)}50%{transform:rotate(118deg) translateY(-20px)}}
+@keyframes mgReachR{0%,100%{transform:rotate(-118deg) translateY(-20px)}50%{transform:rotate(-118deg)}}
+@keyframes mgStep{0%,100%{transform:none}50%{transform:translateY(-13px)}}
+@keyframes mgSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes mgTalk{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}
+@keyframes mgGest{0%,100%{transform:rotate(20deg)}50%{transform:rotate(74deg)}}
+@keyframes mgWave{0%,100%{transform:rotate(-112deg)}50%{transform:rotate(-148deg)}}
+@keyframes mgDot{0%,60%,100%{opacity:.25}30%{opacity:1}}
+@keyframes mgKick{0%,100%{transform:translateY(4px) rotate(-14deg)}50%{transform:translateY(4px) rotate(-42deg)}}
+
+/* seasons: what he is made of, and what he wears */
+.mg{--b:#EAF2F5;--bs:#C3D8E2;--ar:#D3E3EB;--gl:#E88A4C;--bo:#D9793F;--lg:#B9CFDA;--ha:#FFB27A;--hb:#E88A4C;--hl:#EE9557}
+.mg.spring{--b:#D3EBC2;--bs:#A9D08F;--ar:#BFDFA9;--gl:#F08FB0;--bo:#C9658A;--lg:#94BE7B;--ha:#F7AFC8;--hb:#E57FA3}
+.mg.summer{--b:#F8E6BC;--bs:#E6C98B;--ar:#EFD8A4;--gl:#35B3B0;--bo:#1F8F8D;--lg:#D4B878;--ha:#F0D489;--hb:#35B3B0;--hl:#DDBB68}
+.mg.fall{--b:#F3D3AE;--bs:#D9A877;--ar:#E6BE92;--gl:#A8432B;--bo:#7A3220;--lg:#C8976A;--ha:#D9693A;--hb:#B04F28;--hl:#BF5A30}
+.mg .hat{display:none}.mg.winter .h-winter,.mg.spring .h-spring,.mg.summer .h-summer,.mg.fall .h-fall,.mg.winter .h-knit,.mg.fall .h-knit{display:inline}
+
+/* moods */
+.mg .brow,.mg .lids,.mg .frown,.mg .flat{display:none}
+.mg.mad .brow,.mg.mad .frown,.mg.annoyed .lids,.mg.annoyed .flat{display:inline}.mg.mad .smile,.mg.annoyed .smile{display:none}
+.mg.hop .frown,.mg.hop .flat,.mg.float .frown,.mg.float .flat,.mg.talk-on .frown,.mg.talk-on .flat,.mg.wave .frown,.mg.wave .flat,.mg.sleep .brow,.mg.sleep .lids,.mg.sleep .frown,.mg.sleep .flat{display:none}
+.mg.sulk .fc{display:none}.mg.sulk .bd{transform:rotate(-3deg)}
+
+/* full-screen answers */
+#scene{position:absolute;inset:0;z-index:6;overflow:hidden;animation:scFade .35s ease-out}
+#scene .ab{position:absolute}#scene svg{display:block}
+#scene .q{position:absolute;left:64px;top:46px;width:900px;font-size:25px;line-height:34px;color:#A9BBC5}
+#scene .done{position:absolute;right:64px;top:36px;height:60px;padding:0 34px;border-radius:30px;border:1px solid #6D828F;font-size:20px;font-weight:500;z-index:2}
+#scene h1{font-weight:300;font-size:68px;line-height:76px;letter-spacing:-2px}
+#scene .cap{color:#C2D0D8;font-size:27px;line-height:37px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#scene .in{animation:scIn .5s ease-out backwards}#scene .drop{animation:scDrop .8s ease-out backwards}
+.fl{position:absolute;top:0;border-radius:6px;will-change:transform}
+@keyframes scFade{from{opacity:0}}
+@keyframes scIn{from{opacity:0;transform:translateY(26px)}}
+@keyframes scDrop{from{opacity:0;transform:translateY(-220px)}60%{opacity:1;transform:none}78%{transform:translateY(-12px)}}
+@keyframes scPop{from{opacity:0;transform:scale(.7)}70%{opacity:1;transform:scale(1.04)}}
+@keyframes scRise{from{transform:translateY(300px)}}
+@keyframes scFall{from{transform:translate3d(0,-60px,0)}to{transform:translate3d(var(--dx,-40px),860px,0)}}
+@keyframes scSpin{to{transform:rotate(360deg)}}
+@keyframes scHop{0%,100%{transform:none}50%{transform:translateY(var(--arc,-60px))}}
+@media (prefers-reduced-motion:reduce){.mg *,#mbub,#scene,#scene *{animation:none!important}}

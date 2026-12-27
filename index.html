@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0A1014">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Home screen</title>
+<link rel="stylesheet" href="mogul.css?v=20">
 <style>
 @font-face{font-family:Geist;src:url(fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--bg:#0A1014;--ink:#EAF2F5;--mut:#93A7B3;--ice:#8FD6F2;--warm:#FFB27A;--line:#22303A;--surf:#1B2932}
@@ -186,20 +187,25 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 </main>
 <nav aria-label="Screens"></nav>
 <div class="vol" id="vol" hidden><button type="button" aria-label="Volume"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><input type="range" min="0" max="100" step="1" aria-label="Volume"></div>
+<button type="button" id="mogul" aria-label="Mogul" hidden><div></div></button><div id="mbub" role="status" hidden></div><button type="button" id="mtimer" hidden></button>
 <div id="set" hidden><form><h1 class="title">Settings</h1>
 <label for="calurl">Calendar link<input id="calurl" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/..."></label>
 <p class="mut">This link is private. It is saved only on this device.</p>
 <label class="ck" for="livev"><input id="livev" type="checkbox">Play webcams live (turn off if the screen gets slow)</label>
+<label class="ck" for="mogulv"><input id="mogulv" type="checkbox">Show Mogul, the little assistant</label>
 <div id="setmsg" role="status"></div>
 <div style="display:flex;gap:14px"><button class="btn" type="submit">Save</button><button type="button" id="setphone">Connect a phone</button><button type="button" id="setsound">Test sound</button><button type="button" id="setx" style="height:48px;padding:0 20px">Close</button></div>
 </form></div>
 <div id="pair" hidden><div id="pairqr"></div><div><h1 class="title">Connect a phone</h1><p id="pairtext"></p><div style="display:flex;gap:14px;margin-top:28px"><button type="button" class="btn" id="pairx">Done</button><button type="button" id="phx">Disconnect all phones</button></div></div></div>
 <div id="msg" role="alertdialog" aria-labelledby="msgtext" hidden><div class="mut" id="msgwhen" style="font-size:24px;line-height:32px"></div><div id="msgtext"></div><div class="row"><span class="mut" id="msgmore" style="font-size:20px"></span><button type="button" id="msgok">Got it</button></div></div>
+<div id="scene" role="status" hidden></div>
 <div id="ans" role="status" hidden><div id="answho"></div><div id="ansq"></div><div class="body"><div id="anstext"></div></div><div class="row" style="gap:20px"><div class="vol"><button type="button" aria-label="Volume"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><input type="range" min="0" max="100" step="1" aria-label="Volume"></div><button type="button" id="ansplay" hidden>Play the answer</button><button type="button" id="ansx">Stop</button></div></div>
 </div>
-<script src="config.js?v=19"></script>
-<script src="app.js?v=19"></script>
-<script src="remote.js?v=19"></script>
-<script src="voice.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="app.js?v=20"></script>
+<script src="remote.js?v=20"></script>
+<script src="scenes.js?v=20"></script>
+<script src="mogul.js?v=20"></script>
+<script src="voice.js?v=20"></script>
 </body>
 </html>

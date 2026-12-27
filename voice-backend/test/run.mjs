@@ -54,6 +54,21 @@ try {
   const talk = async (v) => { await fetch(base + "/ask?voice=" + v, { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(200); return (await log()).find((x) => /aura/.test(x.ai))?.speaker; };
   const heard = [await talk("zeus"), await talk("bob")]; is("answers use the phone's voice, or the usual one", heard.join() === "zeus,asteria", heard);
   ws.send("forget"); await wait(200); await liv({ do: "hello" }); l = await log(); is("after forget, the phone's key is checked with Google again", l.some((x) => x.google), l);
+  /* Mogul: animations and timers only go to a frame that knows them */
+  const pick = () => ws.got.find((x) => x.type === "answer"), system = async () => (await log()).find((x) => x.claude).claude.system;
+  await mode("scene"); await log(); ws.got.length = 0; a = await typed("Weather?"); await wait(200);
+  is("an older frame gets only the words", a.answer === "Snowing, obviously. I had a hand in it." && !pick().scene && !/\[scene/.test(await system()), pick());
+  ws.send("mogul"); await wait(200); is("a frame with Mogul still takes the remote", (await liv({ do: "hello" })).onFrame === true); await log();
+  ws.got.length = 0; a = await typed("Weather?"); await wait(200);
+  is("the animation is sent apart from the words", a.answer === "Snowing, obviously. I had a hand in it." && pick().text === a.answer && pick().scene?.name === "weather" && pick().scene.arg === "bend", pick());
+  l = await log(); is("Claude is told what it can show, and the words read aloud have no marker", /\[scene: weather bend\]/.test(l.find((x) => x.claude).claude.system) && !/\[/.test(l.find((x) => /aura/.test(x.ai)).head), l.find((x) => /aura/.test(x.ai)));
+  await mode("timer"); ws.got.length = 0; await typed("Ten minute pasta timer"); await wait(200); is("a timer is sent with its name", pick().timer?.seconds === 600 && pick().timer.label === "Pasta" && pick().scene?.name === "timer", pick());
+  await mode("odd"); ws.got.length = 0; await typed("x"); await wait(200); is("made-up markers are dropped", pick().text === "Hello there." && !pick().scene && !("timer" in pick()), pick());
+  is("many questions in a row make him annoyed", pick().mood === "annoyed" && /playfully annoyed/.test(await system()), pick());
+  {
+    const { moodOf } = await import("../src/mood.js"), now = Date.now(), h = 36e5;
+    is("moods follow the rules", [moodOf([], now), moodOf([now - 2 * h], now), moodOf([now - 25 * h], now), moodOf([5, 4, 3, 2, 1].map((x) => now - x * 6e4), now)].join() === ",,mad,annoyed");
+  }
   ws.got.length = 0; await mode("search"); a = await typed("When is the game?"); is("a web search answer is cleaned up", a.answer === "The game is at seven tonight.", a);
   await mode("quiet"); a = await ask(new Uint8Array(64000), { "Content-Type": "audio/wav" }); is("silence is explained", a.status === 422 && ws.got.at(-1).type === "error", a);
   await mode("refusal"); a = await typed("x"); is("a refusal is polite", /can’t help/.test(a.answer), a);
