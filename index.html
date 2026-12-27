@@ -83,6 +83,12 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 .num{display:inline-grid;place-items:center;min-width:32px;height:32px;border-radius:16px;font-size:19px;font-weight:500}
 .cell.out .num{color:#7A8F9B}.cell.td .num{background:var(--ice);color:var(--bg)}
 .arr,.tdy{height:56px;border-radius:28px;border:1px solid #5C707C}.arr{width:56px;display:grid;place-items:center}.tdy{padding:0 24px;font-size:18px;font-weight:500}
+.wh[role=button]{cursor:pointer}
+.dstrip{display:flex;flex-wrap:wrap;gap:10px}
+.dchip{height:36px;line-height:36px;font-size:18px;font-weight:500;padding:0 14px;border-radius:10px;max-width:420px}
+.dayb{position:absolute;padding:6px 12px;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.dayb b{font-size:19px;line-height:24px;font-weight:500}.dayb span{font-size:16px;line-height:20px;opacity:.82}
+.nowline{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--warm);z-index:2}
 .empty{height:520px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:18px;font-size:22px}
 /* ski */
 .skig{display:grid;grid-template-columns:704px 440px;justify-content:space-between;margin-top:14px}
@@ -145,7 +151,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <div style="display:flex;gap:14px"><button class="btn" type="submit">Save</button><button type="button" id="setx" style="height:48px;padding:0 20px">Close</button></div>
 </form></div>
 </div>
-<script src="config.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
