@@ -182,7 +182,7 @@ class Camera {
   }
   get cam() { const l = this.list(); return l[Math.min(this.i, l.length - 1)]; }
   use(m) { this.mtn = m; this.show(0); }
-  show(i) { this.stop(); this.i = i; this.img.hidden = true; this.photoAt = null; this.off.textContent = "Loading camera"; this.dots.innerHTML = this.list().map((c, n) => `<button type="button" data-i="${n}" aria-label="Show ${esc(c.name)}" ${n === i ? 'aria-current="true"' : ""}><i></i></button>`).join(""); this.photo(); this.sync(); }
+  show(i) { this.stop(); this.i = i; this.img.hidden = true; this.photoAt = null; this.off.textContent = "Loading camera"; this.dots.innerHTML = this.list().map((c, n) => `<button type="button" data-i="${n}" aria-label="Show ${esc(c.name)}" ${n === i ? 'aria-current="true"' : ""}><i></i></button>`).join(""); this.photo(); this.sync(); if (this.onShow) this.onShow(); }
   photo() {
     const c = this.cam; this.srcs = photosOf(c); this.img.style.objectFit = c.fit || "";
     this.img.alt = c.name + " webcam"; this.nextPhoto();
@@ -338,6 +338,7 @@ function month(first, tod) {
 const SCREENS = ["home", "weather", "calendar", "ski"];
 document.querySelector("nav").innerHTML = ["Home", "Weather", "Calendar", "Ski"].map((n, i) => `<button type="button" data-go="${i}">${n}</button>`).join("") + '<span id="stale"></span>';
 function go(i) {
+  if (camView && Math.max(0, Math.min(3, i)) !== 3) showCams("");
   S.screen = Math.max(0, Math.min(3, i)); $("pager").style.transform = `translateX(${-1280 * S.screen}px)`;
   SCREENS.forEach((id, n) => { $(id).inert = n !== S.screen; }); document.querySelectorAll("nav button").forEach((b, n) => (n === S.screen ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   cams.forEach((c) => c.sync());
@@ -384,8 +385,18 @@ function showCams(view, i) {
   camView = view; $("skig").hidden = view !== ""; $("camall").hidden = view !== "all"; $("camone").hidden = view !== "one";
   $("camgo").textContent = view === "" ? "Webcams" : view === "all" ? "Snow report" : "All webcams";
   if (view === "all") drawCams();
-  if (view === "one") { if (!bigCam) { bigCam = new Camera($("camone"), S.mtn, 3, i, true); cams.push(bigCam); } else { bigCam.mtn = S.mtn; bigCam.show(i); } }
-  skiCam.paused = view !== ""; if (bigCam) bigCam.paused = view !== "one"; cams.forEach((c) => c.sync()); safe(drawSki);
+  if (view === "one") { if (!bigCam) { bigCam = new Camera($("camone"), S.mtn, 3, i, true); bigCam.onShow = armRotate; cams.push(bigCam); } else { bigCam.mtn = S.mtn; bigCam.show(i); } }
+  skiCam.paused = view !== ""; if (bigCam) bigCam.paused = view !== "one"; armRotate(); cams.forEach((c) => c.sync()); safe(drawSki);
+}
+/* in full-screen webcam, move to the next camera every 15 seconds; a tap or swipe gives a fresh 15 */
+let camTimer = null;
+function armRotate() {
+  clearInterval(camTimer); camTimer = null;
+  if (camView !== "one" || !bigCam) return;
+  camTimer = setInterval(() => {
+    if (camView !== "one" || !bigCam || document.hidden) return;
+    const n = bigCam.list().length; if (n > 1) bigCam.show((bigCam.i + 1) % n); /* show() re-arms via onShow */
+  }, 15000);
 }
 const allCams = () => Camera.prototype.list.call({ mtn: S.mtn, all: true });
 function drawCams() {
