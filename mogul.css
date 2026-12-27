@@ -6,7 +6,21 @@
 #mbub.long{font-size:22px}#mbub.sm{padding:10px 18px;font-size:21px}#mbub.q{background:var(--surf);color:var(--ink);font-size:23px}
 #mtimer{position:absolute;right:44px;top:740px;height:48px;padding:0 22px;border-radius:24px;background:var(--surf);font-size:20px;font-weight:500}#mtimer b{font-weight:500;color:var(--ice);margin-left:10px}
 
+/* what he leaves behind */
+.mess{position:absolute;top:748px;width:80px;height:48px;pointer-events:none;transition:opacity 2s;transform-origin:50% 100%}.mess svg{display:block;overflow:visible;width:100%;height:100%}.mess.gone{opacity:0}
+.mess.pee{animation:mgPuddle 3.4s ease-out}.mess.poop{animation:mgPlop .5s ease-out}.mess .steam{opacity:0;animation:mgSteam 2s ease-in-out 8}
+@keyframes mgPuddle{from{transform:scale(0)}}
+@keyframes mgPlop{from{transform:translateY(-22px) scale(.5)}60%{transform:scale(1.2,.75)}}
+@keyframes mgSteam{from{opacity:0;transform:translateY(8px)}50%{opacity:.8}to{opacity:0;transform:translateY(-6px)}}
+
 /* poses */
+.mg .drip{display:none}.mg.pee .drip{display:inline}.mg .drip circle{animation:mgDrip .6s linear infinite}.mg .drip circle:nth-child(2){animation-delay:-.2s}.mg .drip circle:nth-child(3){animation-delay:-.4s}
+.mg.pee .fc{display:none}.mg.pee .bd{animation:mgWiggle .5s ease-in-out infinite}
+.mg.squat .bd{animation:mgStrain .16s linear infinite}.mg.squat .open,.mg.squat .smile,.mg.squat .lids{display:none}.mg.squat .shut,.mg.squat .brow,.mg.squat .flat{display:inline}.mg.squat .frown{display:none}
+.mg.squat .lL{transform:rotate(20deg)}.mg.squat .lR{transform:rotate(-20deg)}.mg.squat .aL{transform:rotate(-24deg)}.mg.squat .aR{transform:rotate(24deg)}
+@keyframes mgDrip{from{transform:none}40%{transform:translate(16px,4px)}to{transform:translate(28px,30px)}}
+@keyframes mgWiggle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes mgStrain{0%,100%{transform:translate(-1px,5px) scale(1.07,.88)}50%{transform:translate(1px,5px) scale(1.07,.88)}}
 .mg{width:100%;height:100%}
 .mg.climb-hold .fc{display:none}.mg.climb-hold .aL{transform:rotate(118deg)}.mg.climb-hold .aR{transform:rotate(-118deg) translateY(-12px)}
 .mg svg{display:block;overflow:visible;width:100%;height:100%}

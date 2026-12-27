@@ -135,7 +135,7 @@ async function loadSki() {
   }));
   store.set("ski", S.ski); safe(drawSki); safe(drawToday); cams.forEach((c) => c.sync());
 }
-const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams(camView === "more" ? "more" : "all"); };
+const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams(camView === "more" ? "more" : "all"); dispatchEvent(new Event("screen")); };
 /* lift map, placed from the resorts' trail maps. lifts: [name in the feed, label, top x, y, bottom x, y, label x, y, side]
    temps go with the mountain's elev list, top to bottom: { at: temp x, y, text: label x, y, dot: spot on the mountain, feed: weather station } */
 const SHAPE = {
@@ -480,7 +480,7 @@ function showCams(view, i, auto) {
   $("camgo").textContent = view === "" || view === "more" ? "Webcams" : view === "all" ? "Snow report" : "All webcams";
   drawRotate(); if (view === "all" && !auto) drawCams();
   if (view === "one") { if (!bigCam) { bigCam = new Camera($("camone"), S.mtn, 3, i, true); bigCam.onShow = bigCam.onLive = armRotate; bigCam.onFail = nextCam; cams.push(bigCam); } else { bigCam.mtn = S.mtn; bigCam.show(i); } }
-  skiCam.paused = view !== ""; if (bigCam) bigCam.paused = view !== "one"; armRotate(); cams.forEach((c) => c.sync()); safe(drawSki);
+  skiCam.paused = view !== ""; if (bigCam) bigCam.paused = view !== "one"; armRotate(); cams.forEach((c) => c.sync()); safe(drawSki); dispatchEvent(new Event("screen"));
 }
 function setRotate() { rot.on = !rot.on; store.set("rotate", rot.on); if (rot.grid) showCams("all"); else { drawRotate(); armRotate(); } }
 function drawRotate() { const b = $("rotgo"); b.hidden = camView !== "one" && !rot.grid; b.textContent = rot.on ? "Stop rotating" : "Rotate"; }
