@@ -97,7 +97,7 @@ const Mogul = (() => {
   }
 
   /* ---------- places to stand, measured from what is on the screen ---------- */
-  const box = (e) => { const a = e.getBoundingClientRect(), b = $("stage").getBoundingClientRect(); return { l: (a.left - b.left) / scale, t: (a.top - b.top) / scale, w: a.width / scale }; };
+  const box = (e) => { const a = e.getBoundingClientRect(), b = $("home").getBoundingClientRect(); return { l: (a.left - b.left) / scale, t: (a.top - b.top) / scale, w: a.width / scale }; }; /* from the Home page, not the screen, which may still be sliding */
   function perch(name) {
     if (name === "floor" || S.screen !== 0) return { x: 140, y: FLOOR, spot: "floor" };
     if (name === "clock") { const b = box($("clock")); return { x: Math.round(b.l + b.w - 48), y: Math.round(b.t + 18), spot: "clock" }; }
@@ -107,7 +107,7 @@ const Mogul = (() => {
   function say(text, cls) {
     const b = bub, up = M.spot === "clock"; b.hidden = false; b.className = cls || ""; b.textContent = text;
     const left = M.x + (up ? 62 : 46), room = (M.spot === "temp" ? 770 : up ? 780 : 1240) - left;
-    b.style.left = left + "px"; b.style.maxWidth = Math.min(520, room) + "px"; b.style.bottom = (up ? Math.max(20, 800 - M.y - 40) : 800 - M.y + 34) + "px";
+    b.style.left = left + "px"; b.style.maxWidth = Math.min(520, room) + "px"; b.style.bottom = (up ? Math.max(20, 800 - M.y - 40) : 800 - M.y + (M.spot === "temp" ? 8 : 34)) + "px";
     b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
   }
   const hush = () => { bub.hidden = true; };

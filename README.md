@@ -35,6 +35,11 @@ Hold the microphone button on the phone page and ask. The frame shows the answer
 It is off until `voiceUrl` is filled in. Setup steps are in `voice-backend/README.md`.
 To check the frame's speaker, hold the clock for a second and tap Test sound.
 
+## Mogul
+Mogul is the little assistant on Home. He walks, climbs, naps from 10 PM to 7 AM, and dresses for the season and the weather. Short answers come up in his bubble, and the weather, your day, homework, new snow and timers get a full-screen animation (`scenes.js`). Longer answers still use the big page.
+He gets grumpy after a day without a question, and annoyed after six questions in 15 minutes. Those rules are in both `mogul.js` and `voice-backend/src/mood.js`, so change both.
+Turn him off in Settings on the frame. `config.js` sets his season, how often he moves, his bedtime and how many snowflakes fall (`flakes`: more than about 14 is choppy on the frame).
+
 ## Changing things
 `config.js` has the cities, mountains, cameras and refresh times. If a live camera stops, its YouTube id probably changed: update `yt`.
 When `voiceUrl` is set, changes from the phone reach the frame right away through the voice backend. If it can't be reached, they arrive the slower way, within about 10 to 15 seconds.

@@ -21,7 +21,9 @@ cuts them off here, within 10 minutes. If you run `newKey` in the calendar scrip
 - The last few questions and answers are kept so follow-up questions work. Only ones from the last 10 minutes are used.
 - Two weeks of calendar events are kept here while the frame is on, because Google can be slow to answer.
 - Questions go to Claude along with those events, the weather and the ski report.
+- The times of the last 20 questions, not the words, which set Mogul's mood.
 
 ## Change it
 `wrangler.jsonc` has the Claude model, the voice and the daily question limit.
 `npm install` then `npm test` runs it with stand-ins for Claude, Google and Cloudflare's speech, so it costs nothing.
+Mogul's humor is in `RULES` in `src/claude.js`, and his moods are in `src/mood.js`. Claude picks an animation or a timer by ending its answer with a marker, which is checked and taken off before anything is shown or read aloud. Only a frame that knows Mogul is offered them.

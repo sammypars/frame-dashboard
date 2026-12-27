@@ -81,7 +81,7 @@ const SCENES = (() => {
   /* the snow is as deep on the ruler as it is on the mountain, and Mogul is standing in it */
   function snow(mtn, m) {
     const k = CONFIG.mountains[mtn] ? mtn : "bachelor", s = S.ski[k] || {}, rep = s.rep?.snow_report, h24 = rep?.computed?.["24_hour"]; if (h24 == null) return "";
-    const h = Math.max(0, Math.min(13, h24)), right = 640 - h * 32, left = 640 - h * 10, at870 = left * .06 + right * .94, feet = Math.round(at870 + Math.min(h * 14, 90));
+    const h = Math.max(0, Math.min(13, h24)), right = 640 - h * 32, left = 640 - h * 10, at870 = left * .06 + right * .94, feet = Math.round(at870 + Math.min(h * 14, 45));
     const lifts = (s.rep.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || ""))), open = lifts.filter((l) => /^open/i.test(l.status || "")).length, temp = skiTemps(CONFIG.mountains[k], s, SHAPE[k])[1];
     let marks = ""; for (let i = 0; i < 14; i++) { const y = 435 - i * 32; marks += `<path d="M${i % 2 ? 76 : 60} ${y}H96" stroke="#0A1014" stroke-width="4"/>${i % 2 ? "" : `<text x="12" y="${y + 9}">${i}</text>`}`; }
     const stats = [[inch(rep.base_depth), "at the base"], [temp?.t == null ? "–" : r(temp.t) + "°", "at " + (temp?.name || "")], lifts.length ? [`${open} of ${lifts.length}`, "lifts open"] : null].filter(Boolean);
