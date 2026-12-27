@@ -476,13 +476,13 @@ every(CONFIG.weatherMinutes, () => { loadWeather(); loadSki(); }); every(CONFIG.
 every(CONFIG.photoMinutes, () => { cams.forEach((c) => { if (!c.playing && !c.paused) c.photo(); c.sync(); }); if (camView === "all" || camView === "one") camPhotos(); });
 addEventListener("online", () => { loadWeather(); loadSki(); loadCal(); });
 document.addEventListener("visibilitychange", () => cams.forEach((c) => c.sync()));
-let idle, touched = 0;
+let idle;
 function goHome() {
   if (!$("set").hidden) return;
-  if ((camView === "one" || rot.grid) && Date.now() - touched < CONFIG.slideshowMinutes * 6e4) { idle = setTimeout(goHome, 6e4); return; }
+  if (camView === "one" || camView === "all") return; /* webcams stay up until someone leaves them */
   if (camView) showCams(""); if (S.calOff) calMove("0"); go(0); setCity(CONFIG.homeCity);
 }
-const wake = () => { touched = Date.now(); clearTimeout(idle); idle = setTimeout(goHome, CONFIG.homeAfterMinutes * 6e4); };
+const wake = () => { clearTimeout(idle); idle = setTimeout(goHome, CONFIG.homeAfterMinutes * 6e4); };
 addEventListener("pointerdown", wake, true); wake();
 
 /* ---------- after a reload, go back to the screen that was up ---------- */

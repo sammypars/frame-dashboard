@@ -1,7 +1,7 @@
 /* Things you might want to change. Nothing private goes in this file: the page is public. */
 const CONFIG = {
   tz: "America/Los_Angeles",
-  homeCity: "eugene",   // Home always shows this one; Weather starts on it
+  homeCity: "bend",   // Home always shows this one; Weather starts on it
   cities: {
     eugene: { name: "Eugene", lat: 44.0521, lon: -123.0868 },
     bend: { name: "Bend", lat: 44.0582, lon: -121.3153 },
@@ -47,7 +47,6 @@ const CONFIG = {
   },
   camSeconds: 10,       // slideshow: how long each webcam stays up
   gridEvery: 3,         // slideshow: show the grid after this many webcams
-  slideshowMinutes: 30, // slideshow: goes back to Home after this long
   photoMinutes: 5,      // how often webcam photos refresh
   weatherMinutes: 15,
   calendarMinutes: 5,
