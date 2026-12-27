@@ -37,7 +37,7 @@ try {
   is("Claude is told the weather, snow and calendar", /31°F, snow/.test(said) && /6 in in 24 hours/.test(said) && /Lifts open: 1 of 2/.test(said) && /Dentist/.test(said) && /Essay draft \(homework, English 11\)/.test(said) && !/Old thing/.test(said), said);
   is("no keys are in what Claude sees", !JSON.stringify(c.claude).includes(FRAME) && !JSON.stringify(c.claude).includes(PHONE));
   is("follow-ups remember the last question", c.claude.messages.length === 3 && c.claude.messages[0].content === "How deep is it?", c.claude.messages.length);
-  is("model, effort and fallback are set", c.claude.model === "claude-opus-5-6" && c.claude.output_config.effort === "low" && c.claude.fallbacks === "default" && /server-side-fallback/.test(c.beta), c);
+  is("model, effort and fallback are set", c.claude.model === "claude-sonnet-5-6" && c.claude.output_config.effort === "low" && c.claude.fallbacks === "default" && /server-side-fallback/.test(c.beta), c);
   if (process.env.SHOW) console.log(said);
 
   ws.got.length = 0; const liv = async (b, h = {}) => { const r = await fetch(base + "/live", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, ...h }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };

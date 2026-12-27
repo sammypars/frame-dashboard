@@ -8,7 +8,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   "vars": {
     "SITE": "https://sammypars.github.io",
-    "MODEL": "claude-opus-5-6", // or "claude-haiku-5-5", which costs far less
+    "MODEL": "claude-sonnet-5-6", // or "claude-opus-5-6" (costs twice as much), or "claude-haiku-5-5" (costs far less)
     "VOICE": "asteria",         // others: athena, luna, orion, arcas, zeus, helios
     "MAX_QUESTIONS": "60"       // a day, so a mistake can't run up a bill
   }
