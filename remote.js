@@ -23,14 +23,14 @@ async function checkIn() {
   checking = false; checkTimer = setTimeout(checkIn, Math.min(60, CONFIG.remoteSeconds * (1 + misses)) * 1000);
 }
 function takeRemote(j) {
-  if (j.rev && j.rev !== store.get("rev", 0)) { store.set("rev", j.rev); takeChoices(j.settings || {}); }
+  if (j.rev && j.rev > store.get("rev", 0)) { store.set("rev", j.rev); takeChoices(j.settings || {}); }
   const c = j.cmd;
   if (c && c.id !== store.get("cmd", "")) { store.set("cmd", c.id); if (j.now - c.at < 12e4) showPage(c.page); }
   takeMessages(j);
 }
 function takeChoices(c) {
   const city = CONFIG.homeCity, cam = CONFIG.homeCam;
-  store.set("choices", c); applyChoices(c); drawNav();
+  store.set("choices", c); applyChoices(c); drawNav(); showVolume();
   if (CONFIG.homeCity !== city) S.city = CONFIG.homeCity;
   if (typeof c.live === "boolean" && c.live !== S.live) { S.live = c.live; store.set("live", c.live); cams.forEach((x) => { x.bad = {}; }); }
   if (CONFIG.homeCam !== cam) cams[0].use(CONFIG.homeCam);
@@ -56,7 +56,11 @@ function takeMessages(j) {
 }
 /* a change straight from the phone; the usual check finds the saved copy later and changes nothing */
 function takeLive(q) {
-  if (q.do === "save") takeChoices({ ...store.get("choices", {}), ...q.settings });
+  if (q.do === "save") {
+    const all = { ...store.get("choices", {}), ...q.settings };
+    /* sliding the volume sends many of these, so skip redrawing everything */
+    if (Object.keys(q.settings).join() === "volume") { store.set("choices", all); applyChoices(all); showVolume(); } else takeChoices(all);
+  }
   else if (q.do === "show") showPage(q.page);
   else if (q.do === "send") { if (tapped.has(q.msg.id) || msgList.some((m) => m.id === q.msg.id)) return; early.set(q.msg.id, { m: q.msg, got: Date.now() }); msgList.push(q.msg); drawMessage(); }
   else if (q.do === "remove") { gone.add(q.id); early.delete(q.id); msgList = msgList.filter((m) => m.id !== q.id); drawMessage(); }

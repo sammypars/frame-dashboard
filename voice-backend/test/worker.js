@@ -26,7 +26,7 @@ globalThis.fetch = async (input, init) => {
   return real(input, init);
 };
 const AI = { async run(model, x) {
-  log.push({ ai: model, chars: (x.text || x.audio).length, head: x.audio ? atob(x.audio.slice(0, 8)) : x.text });
+  log.push({ ai: model, speaker: x.speaker, chars: (x.text || x.audio).length, head: x.audio ? atob(x.audio.slice(0, 8)) : x.text });
   if (model.includes("whisper")) return { text: mode === "quiet" ? " " : " How much snow did Bachelor get? " };
   if (mode === "mute") return new Response("used up", { status: 429 });
   return new Response(new Uint8Array(5000).fill(7), { headers: { "content-type": "audio/mpeg" } });

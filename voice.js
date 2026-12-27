@@ -20,6 +20,7 @@ function vConnect() {
 
 function vTake(m) {
   if (m.type === "remote") { takeLive(m); return; }
+  if (m.type === "sample") { if ($("ans").hidden) { vQuiet(); VO.sound = "sample"; } return; } /* never talks over an answer */
   if (m.id === VO.closed) return;
   if (m.id !== VO.id) vQuiet();
   VO.id = m.id;
@@ -36,18 +37,32 @@ function vShow(head, question, text, seconds) {
   $("anstext").parentElement.scrollTop = 0; $("ansplay").hidden = true; wake(); vHideIn(seconds);
 }
 function vHideIn(s) { clearTimeout(VO.hide); VO.hide = setTimeout(vClose, s * 1000); }
-function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; }
+function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; }
 function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; }
 
 function vPlay(buf) {
-  if (!VO.sound || $("ans").hidden) return; VO.sound = false;
-  VO.url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" })); player.src = VO.url; vHideIn(180);
-  player.play().catch((e) => { if (e.name === "NotAllowedError") $("ansplay").hidden = false; vHideIn(60); });
+  const sample = VO.sound === "sample"; if (!VO.sound || (!sample && $("ans").hidden)) return; VO.sound = false;
+  VO.url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" })); player.src = VO.url; if (!sample) vHideIn(180);
+  player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "NotAllowedError") $("ansplay").hidden = false; vHideIn(60); });
 }
-player.onended = () => { if (!$("ans").hidden) vHideIn(20); };
+player.onended = () => { if (!$("ans").hidden) { VO.over = true; vHideIn(CONFIG.answerSeconds); } };
 player.onerror = () => { if (VO.url && !$("ans").hidden) vHideIn(60); };
 $("ansx").onclick = vClose;
 $("ansplay").onclick = () => { $("ansplay").hidden = true; player.play().catch(() => {}); };
+
+/* ---------- volume: one slider by the page buttons, one on the answer ---------- */
+let volTimer;
+function showVolume() {
+  const v = CONFIG.volume; player.volume = (v / 100) ** 2; /* squared, because ears hear it that way */
+  document.querySelectorAll(".vol").forEach((b) => { b.classList.toggle("mute", v === 0); const i = b.querySelector("input"); i.value = v; i.style.setProperty("--v", v + "%"); });
+}
+function volOpen(on) { clearTimeout(volTimer); $("vol").classList.toggle("open", on); if (on) volTimer = setTimeout(() => volOpen(false), 6000); }
+document.querySelectorAll(".vol input").forEach((i) => {
+  i.oninput = () => { CONFIG.volume = +i.value; showVolume(); if (!$("vol").hidden && $("vol").classList.contains("open")) volOpen(true); if (VO.over) vHideIn(CONFIG.answerSeconds); };
+  i.onchange = () => { store.set("choices", { ...store.get("choices", {}), volume: CONFIG.volume }); ask({ do: "save", settings: { volume: CONFIG.volume } }).then(takeRemote).catch((e) => console.warn("volume: " + e.message)); };
+});
+$("vol").querySelector("button").onclick = () => volOpen(!$("vol").classList.contains("open"));
+$("vol").hidden = !CONFIG.voiceUrl; showVolume();
 
 /* ---------- Settings: is there a speaker? Two soft notes. ---------- */
 function testSound() {

@@ -38,4 +38,5 @@ To check the frame's speaker, hold the clock for a second and tap Test sound.
 ## Changing things
 `config.js` has the cities, mountains, cameras and refresh times. If a live camera stops, its YouTube id probably changed: update `yt`.
 When `voiceUrl` is set, changes from the phone reach the frame right away through the voice backend. If it can't be reached, they arrive the slower way, within about 10 to 15 seconds.
+The volume slider sets how loud Claude talks, and so does the speaker button at the bottom left of the frame. Claude's voice is picked on the phone. Both need the newest `remote-script.gs`.
 Choices made on the phone page win over the same ones in `config.js`.

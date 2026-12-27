@@ -45,6 +45,12 @@ textarea::placeholder{color:var(--mut)}
 #talk svg{color:var(--ice)}#talk.on{background:var(--ice);border-color:var(--ice);color:var(--bg)}#talk.on svg{color:var(--bg)}#talk.working,#talk.starting{color:var(--mut)}
 #talknote{margin-top:10px;color:var(--warm)}#talknote:empty{display:none}
 #heard{margin-top:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}#heardq{color:var(--mut)}#hearda{margin-top:4px;font-size:19px;line-height:27px}
+.vrow{display:flex;align-items:center;gap:16px;margin-top:20px}.vrow span{color:var(--mut)}
+#volume{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:48px;margin:0;background:none;cursor:pointer}
+#volume::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ice) var(--v,80%),#33444F var(--v,80%))}#volume::-moz-range-track{height:8px;border-radius:4px;background:#33444F}#volume::-moz-range-progress{height:8px;border-radius:4px;background:var(--ice)}
+#volume::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:15px;background:var(--ink)}#volume::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:15px;background:var(--ink)}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.pick button{min-height:60px;padding:8px 16px;border-radius:18px;border:1px solid var(--edge);text-align:left;font-weight:500}.pick small{display:block;font-size:15px;line-height:20px;font-weight:400;color:var(--mut)}
+.pick [aria-pressed=true]{background:var(--ice);border-color:var(--ice);color:var(--bg)}.pick [aria-pressed=true] small{color:var(--bg)}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 40px);padding:12px 20px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:500}#toast.bad{background:var(--warm)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -54,6 +60,7 @@ textarea::placeholder{color:var(--mut)}
 <main id="app" hidden>
 <h1>Frame</h1><div id="online" role="status"><i></i><span>Connecting</span></div>
 <section id="asking" hidden><button type="button" id="talk"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span id="talklabel" aria-live="polite">Hold to ask Claude</span></button><p id="talknote" role="status"></p><div id="heard" hidden><p id="heardq"></p><p id="hearda"></p></div></section>
+<label class="vrow" id="volrow" hidden><span>Volume</span><input id="volume" type="range" min="0" max="100" step="1"></label>
 <form id="send"><textarea id="text" maxlength="280" aria-label="Message" placeholder="Write a message for the screen"></textarea>
 <div class="seg" id="keep" role="group" aria-label="How long it stays up"></div>
 <button class="btn" id="go" disabled>Send to the frame</button></form>
@@ -66,6 +73,7 @@ textarea::placeholder{color:var(--mut)}
 <h2>Pages on the frame</h2><div id="hide"></div>
 <h2>Webcams</h2><label class="sw">Play live video<input type="checkbox" role="switch" id="live"></label>
 <div class="lab">Slideshow time for each camera</div><div class="seg" data-set="camSeconds" role="group" aria-label="Slideshow time for each camera"></div>
+<section id="voices" hidden><h2>Claude’s voice</h2><p class="mut" style="margin-top:4px">Tap one to hear it on the frame.</p><div class="pick" data-set="voice" role="group" aria-label="Claude’s voice"></div></section>
 <h2>Go back to Home after</h2><div class="seg" data-set="homeAfterMinutes" role="group" aria-label="Go back to Home after"></div>
 </main>
 <div id="toast" role="status" hidden></div>

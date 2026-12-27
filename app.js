@@ -11,6 +11,7 @@ function applyChoices(c) {
   if (CONFIG.cities[c.homeCity]) CONFIG.homeCity = c.homeCity;
   if (CONFIG.mountains[c.homeCam]) CONFIG.homeCam = c.homeCam;
   if (c.homePanel === "bachelor" || c.homePanel === "calendar") CONFIG.homePanel = c.homePanel;
+  if (typeof c.volume === "number" && c.volume >= 0 && c.volume <= 100) CONFIG.volume = c.volume;
   if (c.camSeconds >= 5) CONFIG.camSeconds = c.camSeconds;
   if (c.homeAfterMinutes >= 1) CONFIG.homeAfterMinutes = c.homeAfterMinutes;
   HIDE.clear(); (Array.isArray(c.hide) ? c.hide : []).forEach((p) => { if (p !== "home") HIDE.add(p); });

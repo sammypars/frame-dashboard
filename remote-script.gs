@@ -22,7 +22,7 @@ function doPost(e) {
     const st = remoteState(store.getProperties()), now = Date.now();
     if (who === "frame" && q.do === "seen") {
       st.msgs.forEach(function (m) { if (m.id === q.id && !m.seen) m.seen = now; });
-    } else if (who === "phone" && q.do === "save") {
+    } else if (q.do === "save") {
       st.settings = remoteSettings(q.settings, st.settings); st.rev = now;
     } else if (who === "phone" && q.do === "show") {
       st.cmd = { id: Utilities.getUuid().slice(0, 8), at: now, page: String(q.page || "").slice(0, 20) };
@@ -62,9 +62,10 @@ function remoteView(who, st) {
 
 /* Keep only settings we know, in the shapes we expect */
 function remoteSettings(a, old) {
-  const s = {}, words = ["homeCity", "homePanel", "homeCam"]; a = a || {};
+  const s = {}, words = ["homeCity", "homePanel", "homeCam", "voice"]; a = a || {};
   Object.keys(old).forEach(function (k) { s[k] = old[k]; });
   words.forEach(function (k) { if (typeof a[k] === "string" && /^[a-z]{1,20}$/.test(a[k])) s[k] = a[k]; });
+  if (typeof a.volume === "number" && a.volume >= 0 && a.volume <= 100) s.volume = Math.round(a.volume);
   if (typeof a.live === "boolean") s.live = a.live;
   if (a.camSeconds >= 5 && a.camSeconds <= 120) s.camSeconds = Math.round(a.camSeconds);
   if (a.homeAfterMinutes >= 1 && a.homeAfterMinutes <= 120) s.homeAfterMinutes = Math.round(a.homeAfterMinutes);

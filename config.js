@@ -55,5 +55,12 @@ const CONFIG = {
   calendarMinutes: 5,
   homeAfterMinutes: 5,  // goes back to Home when nobody has touched it
   remoteSeconds: 10,    // how often the frame checks for changes and messages from the phone
+  volume: 80,           // how loud Claude talks, 0 to 100. The sliders on the frame and phone win over this
+  answerSeconds: 3,     // how long an answer stays up after Claude finishes talking
+  voice: "asteria",     // who reads the answers, until one is picked on the phone
+  voices: {
+    asteria: "Woman, American", luna: "Woman, American", stella: "Woman, American", hera: "Woman, American", athena: "Woman, British",
+    orion: "Man, American", arcas: "Man, American", perseus: "Man, American", orpheus: "Man, American", zeus: "Man, American", helios: "Man, British", angus: "Man, Irish"
+  },
   voiceUrl: "https://frame-voice.sammyjparsons.workers.dev"  // the voice assistant (voice-backend). Empty = off
 };

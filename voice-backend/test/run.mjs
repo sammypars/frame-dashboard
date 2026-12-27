@@ -46,7 +46,12 @@ try {
   await liv({ do: "show", page: "ski" }); await liv({ do: "save", settings: { homeCity: "eugene" } }); await liv({ do: "send", id: "abcdef123456", text: " Dinner ", minutes: 10 }); await liv({ do: "remove", id: "abcdef123456" }); await wait(200);
   is("changes go straight to the frame", ws.got.map((x) => x.type + "." + x.do).join() === "remote.show,remote.save,remote.send,remote.remove" && ws.got[2].msg.text === "Dinner" && ws.got[2].msg.until > ws.got[2].msg.at, ws.got);
   const odd = [await liv({ do: "x" }), await liv(null), await liv({ do: "send", id: "abcdef123456", text: "x".repeat(5000) })]; is("odd or huge changes are refused", odd.map((x) => x.status).join() === "400,400,413", odd);
-  await log(); ws.send("forget"); await wait(200); await liv({ do: "hello" }); l = await log(); is("after forget, the phone's key is checked with Google again", l.some((x) => x.google), l);
+  await log(); ws.got.length = 0; await liv({ do: "sample", voice: "luna" }); await liv({ do: "sample", voice: "luna" }); await wait(200); l = await log();
+  is("a voice sample plays on the frame and is only made once", ws.got.map((x) => x.type || x.byteLength).join() === "sample,5000,sample,5000" && l.filter((x) => x.ai).length === 1 && l.find((x) => x.ai).speaker === "luna", [ws.got, l]);
+  is("a made-up voice is refused", (await liv({ do: "sample", voice: "bob" })).status === 400);
+  const talk = async (v) => { await fetch(base + "/ask?voice=" + v, { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(200); return (await log()).find((x) => /aura/.test(x.ai))?.speaker; };
+  const heard = [await talk("zeus"), await talk("bob")]; is("answers use the phone's voice, or the usual one", heard.join() === "zeus,asteria", heard);
+  ws.send("forget"); await wait(200); await liv({ do: "hello" }); l = await log(); is("after forget, the phone's key is checked with Google again", l.some((x) => x.google), l);
   ws.got.length = 0; await mode("search"); a = await typed("When is the game?"); is("a web search answer is cleaned up", a.answer === "The game is at seven tonight.", a);
   await mode("quiet"); a = await ask(new Uint8Array(64000), { "Content-Type": "audio/wav" }); is("silence is explained", a.status === 422 && ws.got.at(-1).type === "error", a);
   await mode("refusal"); a = await typed("x"); is("a refusal is polite", /can’t help/.test(a.answer), a);

@@ -41,7 +41,7 @@ if (link && CONFIG.voiceUrl && navigator.mediaDevices) (() => {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 120000);
     try {
       const wav = await toWav(blob); if (!wav) { idle("I didn’t hear anything. Hold the button while you talk."); return; }
-      let res; try { res = await fetch(CONFIG.voiceUrl + "/ask", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "audio/wav" }, body: wav, signal: c.signal }); }
+      let res; try { res = await fetch(CONFIG.voiceUrl + "/ask?voice=" + encodeURIComponent(choices.voice), { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "audio/wav" }, body: wav, signal: c.signal }); }
       catch (e) { throw new Error("Couldn’t connect. Check your internet and try again."); }
       const j = await res.json(); if (j.error) throw new Error(j.error);
       $("heardq").textContent = j.question; $("hearda").textContent = j.answer; $("heard").hidden = false;
