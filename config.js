@@ -7,6 +7,7 @@ const CONFIG = {
     bend: { name: "Bend", lat: 44.0582, lon: -121.3153 },
     lowell: { name: "Lowell", lat: 43.9185, lon: -122.7834 }
   },
+  homePanel: "bachelor", // under the webcam on Home: "bachelor" = ski weather, "calendar" = today and homework
   /* Snow reports, collected every hour by the ski weather site */
   skiData: "https://sammypars.github.io/Mt.Bachelor-weather-tracker/data/",
   mountains: {

@@ -121,7 +121,7 @@ async function loadSki() {
       getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams, trails: j.trails, stations: j.stations }; })
     ];
   }));
-  store.set("ski", S.ski); safe(drawSki); cams.forEach((c) => c.sync());
+  store.set("ski", S.ski); safe(drawSki); safe(drawToday); cams.forEach((c) => c.sync());
 }
 const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams(camView === "more" ? "more" : "all"); };
 const SHAPE = {
@@ -251,7 +251,17 @@ const dayEvents = (day) => ((inCal(day) ? S.cal?.events : far[day.slice(0, 7)]?.
 function tint(e) { if (e.h) return HW; const names = [...new Set((S.cal?.events || []).filter((x) => !x.h).map((x) => x.c))].sort(); return TINT[Math.max(0, names.indexOf(e.c)) % TINT.length]; }
 const colors = (e) => { const [b, f] = tint(e); return `background:${b};color:${f}`; };
 function drawCal() { safe(drawToday); safe(drawCalendar); }
+/* Mt. Bachelor at a glance, in the calendar's spot on Home (homePanel in config.js) */
+function drawSnap() {
+  const m = CONFIG.mountains.bachelor, s = S.ski.bachelor || {}, rep = s.rep?.snow_report, c = rep?.computed || {}, d = s.wx?.[0]?.daily;
+  const lifts = (s.rep?.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || ""))), o = lifts.filter((l) => /^open/i.test(l.status || "")).length;
+  const temps = m.elev.map(([n], i) => { const x = s.wx?.[i]?.current; return `<div>${esc(n)}<b>${x ? r(x.temperature_2m) + "°" : "–"}</b>${x ? `${compass(x.wind_direction_10m)} ${r(x.wind_speed_10m)}, gusts ${r(x.wind_gusts_10m)}` : "Loading"}</div>`; });
+  const snow = [["Snow, 24 hours", c["24_hour"]], ["Snow, 7 days", c["7_day"]], ["Base depth", rep?.base_depth]].map(([a, b]) => `<div>${a}<b>${inch(b)}</b></div>`);
+  const i0 = d ? Math.max(0, d.time.indexOf(today())) : 0, next = d ? d.time.slice(i0, i0 + 4).map((t, i) => { const v = d.snowfall_sum[i0 + i] || 0; return `<div>${i ? dfmt(t, { weekday: "short" }) : "Today"} <strong class="${v >= .05 ? "ice" : ""}">${inch(v)}</strong></div>`; }).join("") : "";
+  $("today").innerHTML = `<button type="button" class="snap" data-go="3" aria-label="Open the ski page"><span class="snaph"><b>Mt. Bachelor</b>${lifts.length ? `<span>${o ? `${o} of ${lifts.length} lifts open` : "Lifts closed"}</span>` : ""}</span><div class="snapg">${temps.join("")}</div><div class="snapg">${snow.join("")}</div>${next ? `<div class="snapn"><span>Snow forecast at the summit</span>${next}</div>` : ""}</button>`;
+}
 function drawToday() {
+  if (CONFIG.homePanel === "bachelor") { drawSnap(); return; }
   const box = $("today");
   if (!S.cal) { box.innerHTML = `<h2 class="lh ice">Today</h2><p class="mut" style="font-size:20px;line-height:28px;margin:6px 0 16px">${S.calErr ? "Couldn’t reach your calendar. It will keep trying." : "Your calendar isn’t connected yet."}</p><button type="button" class="btn" data-set>${S.calErr ? "Check the link" : "Connect calendar"}</button>`; return; }
   const day = today(), now = local(), all = dayEvents(day), ev = all.filter((e) => !e.h), hw = all.filter((e) => e.h), MAX = 7;
