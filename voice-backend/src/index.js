@@ -94,11 +94,15 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: mine, headers: { "Sec-WebSocket-Protocol": "frame" } });
   }
   /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
-  async webSocketMessage(ws, m) { if (m === "forget") await this.ctx.storage.delete("phone"); }
+  async webSocketMessage(ws, m) {
+    if (m === "forget") await this.ctx.storage.delete("phone");
+    else if (m === "remote") ws.serializeAttachment({ remote: true }); /* this frame is new enough for the remote */
+  }
   webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   webSocketError() {}
   frames() { return this.ctx.getWebSockets().filter((w) => w.readyState === 1); }
-  tell(x) { for (const w of this.frames()) try { w.send(x instanceof ArrayBuffer ? x : JSON.stringify(x)); } catch (e) {} }
+  remotes() { return this.frames().filter((w) => w.deserializeAttachment()?.remote); }
+  tell(x, to = this.frames()) { for (const w of to) try { w.send(x instanceof ArrayBuffer ? x : JSON.stringify(x)); } catch (e) {} }
 
   /* ---------- the phone remote ---------- */
   /* Passes a change straight to the frame. Nothing is kept here: the phone also saves it in the Google
@@ -114,10 +118,10 @@ export class Room extends DurableObject {
       const min = Math.max(0, Math.min(1440, Number(q.minutes) || 0));
       out = { msg: { id, text: String(q.text).trim().slice(0, 280), at: now, until: min ? now + min * 60_000 : 0 } };
     } else if (q?.do === "remove" && id) out = { id };
-    else if (q?.do === "sample" && VOICES.includes(q.voice)) { if (this.frames().length) await this.sample(q.voice); }
+    else if (q?.do === "sample" && VOICES.includes(q.voice)) { if (this.remotes().length) await this.sample(q.voice); }
     else if (q?.do !== "hello") throw new Oops(400, "Unknown request");
-    if (out) this.tell({ type: "remote", do: q.do, ...out });
-    return { onFrame: this.frames().length > 0 };
+    if (out) this.tell({ type: "remote", do: q.do, ...out }, this.remotes());
+    return { onFrame: this.remotes().length > 0 };
   }
 
   /* Lets someone hear a voice on the frame. Each one is made once and kept, so listening again uses nothing up. */
@@ -128,7 +132,7 @@ export class Room extends DurableObject {
       catch (e) { console.error(e); throw new Oops(502, "Couldn’t play that voice. The free daily allowance may be used up."); }
       await this.ctx.storage.put("sample." + voice, sound);
     }
-    this.tell({ type: "sample" }); this.tell(sound);
+    this.tell({ type: "sample" }, this.remotes()); this.tell(sound, this.remotes());
   }
 
   /* Google can take minutes to answer, so the calendar is fetched ahead of time while a frame is connected */

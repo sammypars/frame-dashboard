@@ -42,6 +42,8 @@ try {
 
   ws.got.length = 0; const liv = async (b, h = {}) => { const r = await fetch(base + "/live", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, ...h }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   is("a wrong key can't change the frame", (await liv({ do: "show", page: "ski" }, { Authorization: "Bearer " + "b".repeat(32) })).status === 401 && !ws.got.length, ws.got);
+  is("a frame from before the remote is left alone", (await liv({ do: "show", page: "ski" })).onFrame === false && !ws.got.length, ws.got);
+  ws.send("remote"); await wait(200);
   is("hello says the frame is on, quietly", (await liv({ do: "hello" })).onFrame === true && !ws.got.length, ws.got);
   await liv({ do: "show", page: "ski" }); await liv({ do: "save", settings: { homeCity: "eugene" } }); await liv({ do: "send", id: "abcdef123456", text: " Dinner ", minutes: 10 }); await liv({ do: "remove", id: "abcdef123456" }); await wait(200);
   is("changes go straight to the frame", ws.got.map((x) => x.type + "." + x.do).join() === "remote.show,remote.save,remote.send,remote.remove" && ws.got[2].msg.text === "Dinner" && ws.got[2].msg.until > ws.got[2].msg.at, ws.got);

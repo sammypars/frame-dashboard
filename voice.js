@@ -10,7 +10,7 @@ function vConnect() {
   let ws; try { ws = new WebSocket(CONFIG.voiceUrl.replace(/^http/, "ws") + "/frame", ["frame", "key." + l.key]); } catch (e) { console.warn("voice: " + e.message); return; }
   vws = ws; ws.binaryType = "arraybuffer";
   ws.onopen = () => {
-    vMisses = 0; vHeard = Date.now();
+    vMisses = 0; vHeard = Date.now(); ws.send("remote");
     /* a dead Wi-Fi connection can look open, so check that something answers */
     clearInterval(vPing); vPing = setInterval(() => { if (Date.now() - vHeard > 75000) ws.close(); else if (ws.readyState === 1) ws.send("ping"); }, 25000);
   };
