@@ -21,6 +21,7 @@ cuts them off here, within 10 minutes. If you run `newKey` in the calendar scrip
 - The last few questions and answers are kept so follow-up questions work. Only ones from the last 10 minutes are used.
 - Two weeks of calendar events are kept here while the frame is on, because Google can be slow to answer.
 - Questions go to Claude along with those events, the weather and the ski report.
+- A short clip of each voice that has been tried, and the list of favorite voices.
 - The times of the last 20 questions, not the words, which set Mogul's mood.
 
 ## Change it

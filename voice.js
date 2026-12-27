@@ -20,7 +20,7 @@ function vConnect() {
 
 function vTake(m) {
   if (m.type === "remote") { takeLive(m); return; }
-  if (m.type === "sample") { if (!vOpen()) { vQuiet(); VO.sound = "sample"; } return; } /* never talks over an answer */
+  if (m.type === "sample") { if (!vOpen()) { vQuiet(); VO.sound = "sample"; VO.fx = m.fx; } return; } /* never talks over an answer */
   if (m.timer !== undefined && m.type === "answer") safe(() => Timer.set(m.timer)); /* even if the answer was closed early */
   if (m.id === VO.closed) return;
   if (m.id !== VO.id) vQuiet();
@@ -28,7 +28,7 @@ function vTake(m) {
   if (m.type === "thinking") { if (vMogul(() => Mogul.think(m.question, m.mood || ""), 90)) return; vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90); }
   else if (m.type === "answer") { VO.last = m; if (vMogul(() => Mogul.answer(m), 60)) return; vShow("Mogul", m.question, m.text, 60); }
   else if (m.type === "error") { if (vMogul(() => Mogul.answer(m), 12)) return; vShow("Sorry", "", m.text, 12); }
-  else if (m.type === "sound") VO.sound = true;
+  else if (m.type === "sound") { VO.sound = true; VO.fx = m.fx; }
   else if (m.type === "silent") Mogul.doneTalking();
 }
 /* an answer is up: in Mogul's bubble, as an animation, or on the big page */
@@ -43,12 +43,13 @@ function vShow(head, question, text, seconds) {
   $("anstext").parentElement.scrollTop = 0; $("ansplay").hidden = true; wake(); vHideIn(seconds);
 }
 function vHideIn(s) { clearTimeout(VO.hide); VO.hide = setTimeout(vClose, s * 1000); }
-function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; }
+function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; VO.turn = (VO.turn || 0) + 1; }
 function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; Mogul.close(); }
 
-function vPlay(buf) {
+async function vPlay(buf) {
   const sample = VO.sound === "sample"; if (!VO.sound || (!sample && !vOpen())) return; VO.sound = false;
-  VO.url = URL.createObjectURL(new Blob([buf], { type: "audio/mpeg" })); player.src = VO.url; if (!sample) vHideIn(180);
+  const turn = VO.turn, sound = await voiceFx(buf, VO.fx); if (turn !== VO.turn) return; /* closed, or something newer came */
+  VO.url = URL.createObjectURL(sound); player.src = VO.url; if (!sample) vHideIn(180);
   player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "NotAllowedError") { if (Mogul.open && VO.last) { Mogul.leave(); vShow("Mogul", VO.last.question, VO.last.text, 60); } $("ansplay").hidden = false; } vHideIn(60); });
 }
 player.onended = () => { Mogul.doneTalking(); if (vOpen()) { VO.over = true; vHideIn(CONFIG.answerSeconds); } };

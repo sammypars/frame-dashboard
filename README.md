@@ -44,4 +44,5 @@ Turn him off in Settings on the frame. `config.js` sets his season, how often he
 `config.js` has the cities, mountains, cameras and refresh times. If a live camera stops, its YouTube id probably changed: update `yt`.
 When `voiceUrl` is set, changes from the phone reach the frame right away through the voice backend. If it can't be reached, they arrive the slower way, within about 10 to 15 seconds.
 The volume slider sets how loud Claude talks, and so does the speaker button at the bottom left of the frame. Claude's voice is picked on the phone. Both need the newest `remote-script.gs`.
+On the phone, Find new voices plays every voice on the phone itself, and the heart puts one in the picker. The voices are listed in `config.js` and `voice-backend/src/voices.js`, so change both. The ones that aren't human are normal voices with an effect from `voice-fx.js`.
 Choices made on the phone page win over the same ones in `config.js`.
