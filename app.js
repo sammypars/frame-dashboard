@@ -484,3 +484,16 @@ function goHome() {
 }
 const wake = () => { touched = Date.now(); clearTimeout(idle); idle = setTimeout(goHome, CONFIG.homeAfterMinutes * 6e4); };
 addEventListener("pointerdown", wake, true); wake();
+
+/* ---------- after a reload, go back to the screen that was up ---------- */
+const saveSpot = () => store.set("spot", { at: Date.now(), screen: S.screen, city: S.city, off: S.calOff, cam: rot.grid ? "one" : camView, i: bigCam ? bigCam.i : 0 });
+{
+  const p = store.get("spot", null);
+  if (p && Date.now() - p.at < 10 * 6e4) { /* older than that means it was off, so start on Home */
+    if (CONFIG.cities[p.city]) setCity(p.city);
+    if (p.off) { S.calOff = p.off; safe(drawCalendar); }
+    go(p.screen || 0);
+    if (S.screen === 3 && p.cam) { if (p.cam === "one") { showCams("all"); showCams("one", Math.min(p.i || 0, allCams().length - 1)); } else showCams(p.cam); }
+  }
+  setInterval(saveSpot, 5000); addEventListener("pagehide", saveSpot);
+}
