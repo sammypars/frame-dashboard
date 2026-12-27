@@ -117,13 +117,13 @@ async function loadSki() {
   await Promise.allSettled(Object.entries(CONFIG.mountains).flatMap(([k, m]) => {
     const s = (S.ski[k] = S.ski[k] || {}), n = m.elev.length, rep = (v) => Array(n).fill(v).join(",");
     return [
-      getJSON(`${OM}&latitude=${rep(m.lat)}&longitude=${rep(m.lon)}&elevation=${m.elev.map((e) => Math.round(e[1] / 3.28084)).join(",")}&forecast_days=7&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day&hourly=freezing_level_height&daily=snowfall_sum`).then((j) => { s.wx = Array.isArray(j) ? j : [j]; S.ok = Date.now(); }),
-      getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams }; })
+      getJSON(`${OM}&latitude=${rep(m.lat)}&longitude=${rep(m.lon)}&elevation=${m.elev.map((e) => Math.round(e[1] / 3.28084)).join(",")}&forecast_days=7&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day&hourly=freezing_level_height&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max`).then((j) => { s.wx = Array.isArray(j) ? j : [j]; S.ok = Date.now(); }),
+      getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams, trails: j.trails, stations: j.stations }; })
     ];
   }));
   store.set("ski", S.ski); safe(drawSki); cams.forEach((c) => c.sync());
 }
-const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams("all"); };
+const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams(camView === "more" ? "more" : "all"); };
 const SHAPE = {
   bachelor: { top: 40, ridge: "M0 300L70 262L150 232L230 196L300 150L352 84L388 40L424 78L470 132L540 178L620 226L704 270V300z", snow: "M300 150L352 84L388 40L424 78L470 132L436 122L410 142L384 116L356 146L330 134z", pts: [[388, 40], [310, 139], [96, 252]] },
   willamette: { top: 66, ridge: "M0 300L90 268L170 224L250 170L316 104L356 66L404 88L470 146L560 206L640 250L704 274V300z", snow: "M250 170L316 104L356 66L404 88L470 146L520 180L430 168L380 186L330 166L290 184z", pts: [[356, 66], [254, 166], [110, 258]] }
@@ -137,6 +137,7 @@ function drawSki() {
   let fl = null;
   if (s.wx) { const w = s.wx[0], i = Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(local().slice(0, 13)))), v = w.hourly.freezing_level_height[i]; if (v != null) { fl = /ft/.test(w.hourly_units?.freezing_level_height || "") ? v : v * 3.28084; notes.push(`Freezing level ${Math.max(0, Math.round(fl / 100) * 100).toLocaleString()} ft`); } }
   $("sknote").textContent = camView === "all" ? `Photos update every ${CONFIG.photoMinutes} minutes. Tap one to see it bigger.` : notes.join(" · ");
+  if (camView === "more") safe(drawMore);
   const hiE = m.elev[0][1], loE = m.elev[m.elev.length - 1][1]; let line = "";
   if (fl != null && fl > loE && fl < hiE) { const y = 258 - (fl - loE) / (hiE - loE) * (258 - sh.top); line = `<path d="M0 ${y}H704" stroke="#FFB27A" stroke-width="2" stroke-dasharray="6 7"/><text x="704" y="${y - 10}" text-anchor="end" font-size="17" font-weight="500" fill="#FFB27A">Freezing level</text>`; }
   const pts = m.elev.map(([n], i) => { const [x, y] = sh.pts[i]; return `<circle cx="${x}" cy="${y}" r="6" fill="#8FD6F2"/><text x="${i ? x - 16 : x + 16}" y="${i ? y - 4 : y + 2}" text-anchor="${i ? "end" : "start"}" font-size="17" font-weight="500" fill="#EAF2F5">${esc(n)}</text>`; }).join("");
@@ -355,8 +356,8 @@ function fit() { scale = Math.min(innerWidth / 1280, innerHeight / 800) || 1; $(
 addEventListener("resize", fit); fit();
 document.addEventListener("click", (e) => {
   if (Date.now() - swiped < 350) { e.preventDefault(); e.stopPropagation(); return; }
-  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal],[data-day]"); if (!b) return; const d = b.dataset;
-  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if (d.day) openDay(d.day); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
+  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal],[data-day],[data-more]"); if (!b) return; const d = b.dataset;
+  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if (d.day) openDay(d.day); else if ("more" in d) showCams(camView === "more" ? "" : "more"); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
 }, true);
 document.addEventListener("dragstart", (e) => e.preventDefault());
 
@@ -379,11 +380,41 @@ $("set").firstElementChild.onsubmit = async (e) => {
 /* the link can also arrive once after a #, which browsers never send to the website */
 { const m = location.hash.match(/^#cal=(.+)$/); if (m) { const u = decodeURIComponent(m[1]); if (goodLink(u)) store.set("calUrl", u); history.replaceState(null, "", location.pathname + location.search); } }
 
+/* ---------- snow report details ---------- */
+const STATIONS = [["summit", "Summit"], ["northwest", "Northwest"], ["cloudChaser", "Cloudchaser"], ["pine", "Pine Marten"], ["sunrise", "Sunrise"], ["snowplot", "Snow stake"]];
+/* an iced-up sensor reads zero, then throws one huge gust when it breaks free: skip both */
+const okWind = (x) => x.wind_max_mph > 0 && !(x.wind_max_mph > 70 && x.wind_max_mph > 4 * (x.wind_avg_mph || 0));
+function drawMore() {
+  const m = CONFIG.mountains[S.mtn], s = S.ski[S.mtn] || {}, rep = s.rep || {}, c = rep.snow_report?.computed || {}, st = rep.stations || {};
+  const deg = (v) => (v == null ? "–" : r(v) + "°"), have = STATIONS.filter(([k]) => st[k]?.length);
+  const table = (head, rows) => `<table class="tb"><thead><tr>${head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map((x) => `<tr>${x.map((y, i) => (i ? `<td>${y}</td>` : `<th>${y}</th>`)).join("")}</tr>`).join("")}</tbody></table>`;
+  let now;
+  if (have.length) { /* real readings; the times in this file are already Pacific */
+    const at = have.map(([k]) => st[k][st[k].length - 1].t).sort().pop().slice(0, 16), dd = at.slice(0, 10);
+    const rows = have.map(([k, name]) => {
+      const l = st[k], x = l[l.length - 1], t = l.map((y) => y.temp_f).filter((v) => v != null), g = l.filter(okWind).map((y) => y.wind_max_mph), wind = okWind(x);
+      return [name, deg(x.temp_f), t.length ? `${deg(Math.min(...t))} to ${deg(Math.max(...t))}` : "–", wind ? `${compass(x.wind_dir)} ${r(x.wind_avg_mph)}` : "–", wind ? r(x.wind_max_mph) : "–", g.length ? r(Math.max(...g)) : "–"];
+    });
+    const dep = (st.snowplot || []).map((x) => x.depth).filter((v) => v != null), ch = dep.length > 1 ? dep[dep.length - 1] - dep[0] : null;
+    now = `<h2 class="sh">Weather stations<span style="font-weight:400"> · measured ${dd === today() ? "today" : dfmt(dd, { weekday: "long" })} at ${clock(at)}</span></h2>${table(["", "Temp", "Last 24 hours", "Wind mph", "Gusts", "Top gust, 24 hours"], rows)}${ch == null ? "" : `<p class="mn">Snow depth sensor: <b>${inch(dep[dep.length - 1])}</b>, ${Math.abs(ch) < .5 ? "about the same as" : `${ch > 0 ? "up" : "down"} ${inch(Math.abs(ch))} from`} 24 hours ago</p>`}`;
+  } else now = `<h2 class="sh">Right now by elevation<span style="font-weight:400"> · from the forecast</span></h2>${table(["", "Elevation", "Temp", "Wind mph", "Gusts"], m.elev.map(([n, ft], i) => { const x = s.wx?.[i]?.current; return [esc(n), ft.toLocaleString() + " ft", deg(x?.temperature_2m), x ? `${compass(x.wind_direction_10m)} ${r(x.wind_speed_10m)}` : "–", x ? r(x.wind_gusts_10m) : "–"]; }))}`;
+  const w = s.wx?.[0], d = w?.daily; let week = "";
+  if (d) {
+    const ft = /ft/.test(w.hourly_units?.freezing_level_height || "") ? 1 : 3.28084, fz = d.time.map((t) => { const i = w.hourly.time.indexOf(t + "T12:00"), v = i < 0 ? null : w.hourly.freezing_level_height[i]; return v == null ? "–" : (Math.max(0, Math.round(v * ft / 100)) * 100).toLocaleString(); });
+    week = `<h2 class="sh">Next 7 days at the summit</h2>${table(["", ...d.time.map((t) => (t === today() ? "Today" : dfmt(t, { weekday: "short" })))], [["High", ...d.time.map((t, i) => deg(d.temperature_2m_max?.[i]))], ["Low", ...d.time.map((t, i) => deg(d.temperature_2m_min?.[i]))], ["New snow", ...d.snowfall_sum.map((v) => (v >= .05 ? `<span class="ice">${inch(v)}</span>` : inch(v)))], ["Top gust, mph", ...d.time.map((t, i) => r(d.wind_gusts_10m_max?.[i]))], ["Freezing level, ft", ...fz]])}`;
+  }
+  const tot = [["Overnight", rep.snow_report?.overnight], ["24 hours", c["24_hour"]], ["48 hours", c["48_hour"]], ["72 hours", c["72_hour"]], ["7 days", c["7_day"]], ["30 days", c["30_day"]], ["Base depth", rep.snow_report?.base_depth]].filter((x) => x[1] != null);
+  const lifts = (rep.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || ""))), open = (l) => /^open/i.test(l.status || ""), tr = rep.trails || {};
+  const secs = (tr.sections || []).map((x) => { const n = (x.meta || "").match(/(\d+)\s*\/\s*(\d+)/); return n ? `${esc(x.name)} ${n[1]} of ${n[2]}` : ""; }).filter(Boolean);
+  $("skmore").innerHTML = `<section>${now}${week}</section><section><h2 class="sh">New snow</h2><div class="tot4">${tot.map(([a, b]) => `<div>${a}<b>${inch(b)}</b></div>`).join("")}</div><h2 class="sh">Lifts<span style="font-weight:400"> · ${lifts.filter(open).length} of ${lifts.length} open</span></h2><div class="lifts">${lifts.map((l) => `<div class="${open(l) ? "op" : ""}"><i></i><span class="ell">${esc(l.name)}</span><small>${esc(l.status ? l.status[0].toUpperCase() + l.status.slice(1) : "–")}</small></div>`).join("")}</div>${tr.winter_total ? `<h2 class="sh">Trails</h2><p class="mn" style="margin-top:4px"><b>${tr.winter_open ?? "–"}</b> of ${tr.winter_total} open${tr.groomed != null ? `, <b>${tr.groomed}</b> groomed` : ""}${secs.length ? "<br>" + secs.join("<br>") : ""}</p>` : ""}</section>`;
+}
+
 /* ---------- all webcams (Ski page): photos of every camera, tap one to watch it ---------- */
 let camView = "", bigCam = null; // "" = snow report, "all" = every camera, "one" = one big camera
 function showCams(view, i) {
-  camView = view; $("skig").hidden = view !== ""; $("camall").hidden = view !== "all"; $("camone").hidden = view !== "one";
-  $("camgo").textContent = view === "" ? "Webcams" : view === "all" ? "Snow report" : "All webcams";
+  camView = view; $("skig").hidden = view !== ""; $("camall").hidden = view !== "all"; $("camone").hidden = view !== "one"; $("skmore").hidden = view !== "more";
+  $("morego").hidden = view === "all" || view === "one"; $("morego").textContent = view === "more" ? "Snow report" : "Details";
+  $("camgo").textContent = view === "" || view === "more" ? "Webcams" : view === "all" ? "Snow report" : "All webcams";
   if (view === "all") drawCams();
   if (view === "one") { if (!bigCam) { bigCam = new Camera($("camone"), S.mtn, 3, i, true); bigCam.onShow = armRotate; cams.push(bigCam); } else { bigCam.mtn = S.mtn; bigCam.show(i); } }
   skiCam.paused = view !== ""; if (bigCam) bigCam.paused = view !== "one"; armRotate(); cams.forEach((c) => c.sync()); safe(drawSki);
