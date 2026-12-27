@@ -1,0 +1,79 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* The private link stays after the # in the address, which browsers never send to a website.
+   It is left there so that a Home Screen icon keeps working. */
+const link = location.hash.match(/^#([\w-]+)\.([\w-]+)$/);
+const PAGES = { home: "Home", weather: "Weather", calendar: "Calendar", ski: "Ski", cams: "Webcams" };
+const KEEP = [[0, "Until tapped"], [10, "10 min"], [60, "1 hour"]];
+const names = (o) => Object.entries(o).map(([k, x]) => [k, x.name]);
+const CHOICES = {
+  homeCity: names(CONFIG.cities), homeCam: names(CONFIG.mountains),
+  homePanel: [["bachelor", "Ski weather"], ["calendar", "Calendar"]],
+  camSeconds: [[10, "10 sec"], [20, "20 sec"], [30, "30 sec"], [60, "1 min"]],
+  homeAfterMinutes: [[2, "2 min"], [5, "5 min"], [15, "15 min"], [60, "1 hour"]]
+};
+let st = null, choices = { live: true, hide: [] }, keep = 0, saving = 0, edits = 0, sending = false, draftId = "";
+Object.keys(CHOICES).forEach((k) => { choices[k] = CONFIG[k]; });
+
+async function ask(body) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
+  try {
+    let res; try { res = await fetch(`https://script.google.com/macros/s/${link[1]}/exec`, { method: "POST", body: JSON.stringify({ key: link[2], ...body }), signal: c.signal }); } catch (e) { throw new Error("Couldn’t connect. Check your internet and try again."); }
+    const j = await res.json(); if (j.locked) { out("This phone was disconnected. On the frame, hold the clock, tap Connect a phone and scan the code again."); }
+    if (j.error) throw new Error(j.error); return j;
+  } finally { clearTimeout(t); }
+}
+let toastTimer; function toast(t, bad) { $("toast").textContent = t; $("toast").className = bad ? "bad" : ""; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, bad ? 5000 : 2200); }
+function out(t) { clearInterval(poll); $("app").hidden = true; $("out").hidden = false; $("outmsg").textContent = t; }
+
+function take(j) { st = j; if (!saving) choices = { ...choices, ...j.settings }; draw(); }
+const seg = (el, list, on) => { el.innerHTML = list.map(([v, t]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${String(v) === String(on)}">${esc(t)}</button>`).join(""); };
+const time = (ms) => { const d = new Date(ms), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString([], { weekday: "short" }) + " " + t; };
+function draw() {
+  document.querySelectorAll("[data-set]").forEach((el) => seg(el, CHOICES[el.dataset.set], choices[el.dataset.set]));
+  $("live").checked = choices.live;
+  document.querySelectorAll("#hide input").forEach((x) => { x.checked = !choices.hide.includes(x.dataset.p); });
+  const off = (p) => choices.hide.includes(p === "cams" ? "ski" : p);
+  document.querySelectorAll("#pages button").forEach((b) => { b.hidden = off(b.dataset.p); });
+  if (!st) return;
+  const gap = st.now - st.frameAt, on = st.frameAt && gap < 9e4;
+  $("online").className = on ? "on" : ""; $("online").lastElementChild.textContent = on ? "The frame is on" : st.frameAt ? `The frame was last on at ${time(st.frameAt)}` : "The frame hasn’t checked in lately";
+  const say = (m) => (m.seen ? `Tapped at ${time(m.seen)}` : m.until && m.until < st.now ? "Time ran out" : st.frameAt > m.at ? "On the frame" : on ? "Sending" : "Waiting for the frame");
+  $("msgs").innerHTML = st.msgs.slice().reverse().map((m) => `<div class="li"><div>${esc(m.text)}<small>${say(m)}</small></div><button type="button" data-rm="${esc(m.id)}" aria-label="Remove message: ${esc(m.text)}">Remove</button></div>`).join("");
+}
+async function save(part) {
+  const old = Object.fromEntries(Object.keys(part).map((k) => [k, choices[k]]));
+  choices = { ...choices, ...part }; saving++; draw(); let j;
+  try { j = await ask({ do: "save", settings: part }); toast("Saved"); } catch (e) { choices = { ...choices, ...old }; draw(); toast(e.message, true); }
+  saving--; edits++; if (j) take(j); else refresh();
+}
+async function refresh() { if (saving || document.hidden) return; const n = edits; try { const j = await ask({ do: "get" }); if (n === edits && !saving) take(j); } catch (e) { if (!st) $("online").lastElementChild.textContent = "Couldn’t connect. Trying again."; } }
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const g = b.closest("[data-set]");
+  if (g) { const k = g.dataset.set, v = CHOICES[k].find(([x]) => String(x) === b.dataset.v)[0]; if (v !== choices[k]) save({ [k]: v }); }
+  else if (b.closest("#keep")) { keep = +b.dataset.v; seg($("keep"), KEEP, keep); }
+  else if (b.dataset.p) { try { await ask({ do: "show", page: b.dataset.p }); toast(`Showing ${PAGES[b.dataset.p]} in a few seconds`); } catch (err) { toast(err.message, true); } }
+  else if (b.dataset.rm) { b.disabled = true; try { const j = await ask({ do: "remove", id: b.dataset.rm }); edits++; take(j); } catch (err) { b.disabled = false; toast(err.message, true); } }
+});
+const ready = () => { $("go").disabled = sending || !$("text").value.trim(); };
+$("text").oninput = () => { draftId = ""; ready(); };
+$("send").onsubmit = async (e) => {
+  e.preventDefault(); const text = $("text").value.trim(); if (!text || sending) return;
+  draftId = draftId || Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, "0")).join("");
+  sending = true; ready(); $("go").textContent = "Sending"; $("text").readOnly = true;
+  try { const j = await ask({ do: "send", text, minutes: keep, id: draftId }); draftId = ""; $("text").value = ""; edits++; take(j); toast("Sent"); } catch (err) { toast(err.message, true); }
+  sending = false; $("text").readOnly = false; $("go").textContent = "Send to the frame"; ready();
+};
+let poll;
+if (!link) out("To connect this phone, go to the frame, hold the clock, tap Connect a phone and scan the code.");
+else {
+  $("app").hidden = false; seg($("keep"), KEEP, keep);
+  $("pages").innerHTML = Object.entries(PAGES).map(([k, n]) => `<button type="button" data-p="${k}">${n}</button>`).join("");
+  $("hide").innerHTML = ["weather", "calendar", "ski"].map((p) => `<label class="sw">${PAGES[p]}<input type="checkbox" role="switch" data-p="${p}"></label>`).join("");
+  $("hide").onchange = () => save({ hide: [...document.querySelectorAll("#hide input")].filter((x) => !x.checked).map((x) => x.dataset.p) });
+  $("live").onchange = () => save({ live: $("live").checked });
+  draw(); refresh(); poll = setInterval(refresh, 6000); document.addEventListener("visibilitychange", refresh);
+}

@@ -5,6 +5,17 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("frame." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("frame." + k, JSON.stringify(v)); } catch (e) {} }
 };
+/* choices made on the phone page (remote.js) win over config.js */
+const HIDE = new Set();
+function applyChoices(c) {
+  if (CONFIG.cities[c.homeCity]) CONFIG.homeCity = c.homeCity;
+  if (CONFIG.mountains[c.homeCam]) CONFIG.homeCam = c.homeCam;
+  if (c.homePanel === "bachelor" || c.homePanel === "calendar") CONFIG.homePanel = c.homePanel;
+  if (c.camSeconds >= 5) CONFIG.camSeconds = c.camSeconds;
+  if (c.homeAfterMinutes >= 1) CONFIG.homeAfterMinutes = c.homeAfterMinutes;
+  HIDE.clear(); (Array.isArray(c.hide) ? c.hide : []).forEach((p) => { if (p !== "home") HIDE.add(p); });
+}
+applyChoices(store.get("choices", {}) || {});
 const DEMO = new URLSearchParams(location.search).has("demo");
 
 /* ---------- time: everything is a local "YYYY-MM-DDTHH:MM" string in one time zone ---------- */
@@ -343,7 +354,13 @@ function month(first, tod) {
 /* ---------- moving around ---------- */
 const SCREENS = ["home", "weather", "calendar", "ski"];
 document.querySelector("nav").innerHTML = ["Home", "Weather", "Calendar", "Ski"].map((n, i) => `<button type="button" data-go="${i}">${n}</button>`).join("") + '<span id="stale"></span>';
+const shown = (i) => i >= 0 && i < SCREENS.length && !HIDE.has(SCREENS[i]);
+function drawNav() { document.querySelectorAll("nav button").forEach((b, n) => { b.hidden = !shown(n); }); }
+drawNav();
+/* the next screen that way, skipping any that are turned off */
+function step(d) { let i = S.screen + d; while (i > 0 && i < SCREENS.length && !shown(i)) i += d; if (shown(i)) go(i); }
 function go(i) {
+  if (!shown(i)) return;
   if (camView && Math.max(0, Math.min(3, i)) !== 3) showCams("");
   S.screen = Math.max(0, Math.min(3, i)); $("pager").style.transform = `translateX(${-1280 * S.screen}px)`;
   SCREENS.forEach((id, n) => { $(id).inert = n !== S.screen; }); document.querySelectorAll("nav button").forEach((b, n) => (n === S.screen ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
@@ -477,8 +494,8 @@ function tick() {
   if (n.endsWith("T04:00") && performance.now() > 36e5 && navigator.onLine) location.reload();
 }
 const cams = [], [homeEl, skiEl] = document.querySelectorAll("[data-camera]");
-cams.push(new Camera(homeEl, "bachelor", 0), new Camera(skiEl, S.mtn, 3)); const skiCam = cams[1];
-swipe($("pager"), (d) => go(S.screen + d));
+cams.push(new Camera(homeEl, CONFIG.homeCam, 0), new Camera(skiEl, S.mtn, 3)); const skiCam = cams[1];
+swipe($("pager"), step);
 go(0); tick(); setInterval(tick, 1000); drawWeather(); safe(drawSki);
 loadWeather().then(() => cams.forEach((c) => c.sync())); loadSki(); loadCal();
 const every = (m, f) => setInterval(f, m * 6e4);

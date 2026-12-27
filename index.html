@@ -58,7 +58,8 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 .cam .off{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;color:var(--mut)}
 .capt{display:flex;align-items:center;justify-content:space-between;margin-top:8px;height:48px}
 .capt b{display:block;font-size:20px;line-height:26px;font-weight:500}.capt span{display:block;white-space:nowrap;font-size:16px;line-height:22px;color:var(--mut)}
-.dots{display:flex;margin-right:-14px}
+.capt>div:first-child{min-width:0}.capt span{overflow:hidden;text-overflow:ellipsis}
+.dots{flex:none;display:flex;margin-right:-14px}
 .dots button{width:44px;height:44px;display:grid;place-items:center}
 .dots i{display:block;width:8px;height:8px;border-radius:4px;background:#5C707C}.dots [aria-current] i{width:24px;background:var(--ice)}
 /* weather */
@@ -134,7 +135,18 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 #set form{width:720px;padding:36px 40px;border-radius:28px;background:#111A20;display:flex;flex-direction:column;gap:18px;font-size:18px;line-height:26px}
 #set input[type=url]{width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid #5C707C;background:var(--bg);color:var(--ink);font:inherit;user-select:text;-webkit-user-select:text}
 #set label{display:flex;flex-direction:column;gap:8px}#set label.ck{flex-direction:row;align-items:center;gap:14px;min-height:44px}#set .ck input{width:26px;height:26px;accent-color:var(--ice)}
+#setphone,#phx{height:48px;padding:0 24px;border-radius:24px;border:1px solid #5C707C;font-weight:500}
 #setmsg{color:var(--warm);min-height:26px}
+/* connect a phone */
+#pair{position:absolute;inset:0;background:var(--bg);display:grid;grid-template-columns:440px 520px;gap:72px;place-content:center;align-items:center}
+#pairqr{width:440px;height:440px;border-radius:28px;background:#fff;display:grid;place-items:center;color:#22303A;font-size:20px;text-align:center;padding:20px}
+#pairqr svg{width:400px;height:400px;display:block}
+#pair p{margin-top:14px;font-size:21px;line-height:31px;color:var(--mut)}
+/* messages from the phone */
+#msg{position:absolute;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;justify-content:space-between;padding:52px 64px 56px;text-align:left}
+#msgtext{flex:1;display:flex;align-items:center;font-weight:300;letter-spacing:-1px;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+#msgtext>span{width:100%}
+#msgok{height:72px;padding:0 48px;border-radius:36px;background:var(--ice);color:var(--bg);font-size:24px;font-weight:500}
 @media (prefers-reduced-motion:reduce){#pager{transition:none}}
 </style>
 </head>
@@ -165,10 +177,13 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <p class="mut">This link is private. It is saved only on this device.</p>
 <label class="ck" for="livev"><input id="livev" type="checkbox">Play webcams live (turn off if the screen gets slow)</label>
 <div id="setmsg" role="status"></div>
-<div style="display:flex;gap:14px"><button class="btn" type="submit">Save</button><button type="button" id="setx" style="height:48px;padding:0 20px">Close</button></div>
+<div style="display:flex;gap:14px"><button class="btn" type="submit">Save</button><button type="button" id="setphone">Connect a phone</button><button type="button" id="setx" style="height:48px;padding:0 20px">Close</button></div>
 </form></div>
+<div id="pair" hidden><div id="pairqr"></div><div><h1 class="title">Connect a phone</h1><p id="pairtext"></p><div style="display:flex;gap:14px;margin-top:28px"><button type="button" class="btn" id="pairx">Done</button><button type="button" id="phx">Disconnect all phones</button></div></div></div>
+<div id="msg" role="alertdialog" aria-labelledby="msgtext" hidden><div class="mut" id="msgwhen" style="font-size:24px;line-height:32px"></div><div id="msgtext"></div><div class="row"><span class="mut" id="msgmore" style="font-size:20px"></span><button type="button" id="msgok">Got it</button></div></div>
 </div>
-<script src="config.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="config.js?v=15"></script>
+<script src="app.js?v=15"></script>
+<script src="remote.js?v=15"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
-/* Things you might want to change. Nothing private goes in this file: the page is public. */
+/* Things you might want to change. Nothing private goes in this file: the page is public.
+   Choices made on the phone page win over homeCity, homeCam, homePanel, camSeconds and homeAfterMinutes. */
 const CONFIG = {
   tz: "America/Los_Angeles",
   homeCity: "bend",   // Home always shows this one; Weather starts on it
@@ -7,6 +8,7 @@ const CONFIG = {
     bend: { name: "Bend", lat: 44.0582, lon: -121.3153 },
     lowell: { name: "Lowell", lat: 43.9185, lon: -122.7834 }
   },
+  homeCam: "bachelor",   // whose webcams Home shows
   homePanel: "bachelor", // under the webcam on Home: "bachelor" = ski weather, "calendar" = today and homework
   /* Snow reports, collected every hour by the ski weather site */
   skiData: "https://sammypars.github.io/Mt.Bachelor-weather-tracker/data/",
@@ -51,5 +53,6 @@ const CONFIG = {
   photoMinutes: 5,      // how often webcam photos refresh
   weatherMinutes: 15,
   calendarMinutes: 5,
-  homeAfterMinutes: 5   // goes back to Home when nobody has touched it
+  homeAfterMinutes: 5,  // goes back to Home when nobody has touched it
+  remoteSeconds: 10     // how often the frame checks for changes and messages from the phone
 };

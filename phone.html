@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A1014">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Frame">
+<title>Frame</title>
+<style>
+@font-face{font-family:Geist;src:url(fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#0A1014;--ink:#EAF2F5;--mut:#93A7B3;--ice:#8FD6F2;--warm:#FFB27A;--line:#22303A;--surf:#1B2932;--edge:#5C707C;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/24px Geist,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom))}
+button,textarea{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+h1,h2,p{margin:0}[hidden]{display:none!important}
+h1{font-size:32px;line-height:40px;font-weight:300;letter-spacing:-.5px}
+h2{font-size:20px;line-height:28px;font-weight:500;margin-top:40px}
+.mut{color:var(--mut)}.warm{color:var(--warm)}
+#online{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--mut)}#online i{width:9px;height:9px;border-radius:5px;background:var(--edge)}#online.on i{background:var(--ice)}
+textarea{display:block;width:100%;height:112px;margin-top:20px;padding:14px 16px;border-radius:18px;border:1px solid var(--edge);background:var(--surf);font-size:19px;line-height:27px;resize:none}
+textarea::placeholder{color:var(--mut)}
+.seg{display:flex;margin-top:8px;padding:4px;border-radius:26px;background:var(--surf)}
+.seg button{flex:1;min-width:0;min-height:44px;padding:0 6px;border-radius:22px;font-size:16px;line-height:20px;font-weight:500;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--ice);color:var(--bg)}
+.lab{margin-top:18px;color:var(--mut);font-size:16px}
+.btn{display:block;width:100%;height:54px;margin-top:14px;border-radius:27px;background:var(--ice);color:var(--bg);font-size:18px;font-weight:500}.btn:disabled{background:var(--surf);color:var(--mut)}
+#pages{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:12px}
+#pages button{grid-column:span 2;min-height:52px;border-radius:18px;border:1px solid var(--edge);font-weight:500}#pages button:nth-last-child(2):nth-child(4),#pages button:nth-last-child(1):nth-child(5){grid-column:span 3}
+#pages button:active{background:var(--surf)}
+.li{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}.li>div{flex:1;min-width:0;overflow-wrap:anywhere}.li small{display:block;font-size:15px;line-height:21px;color:var(--mut)}
+.li button{min-height:44px;padding:0 4px;color:var(--ice);font-size:16px}
+.sw{display:flex;align-items:center;justify-content:space-between;min-height:54px;border-bottom:1px solid var(--line);cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;margin:0;border-radius:16px;background:var(--surf);border:1px solid var(--edge);position:relative;cursor:pointer;transition:background .15s}
+.sw input:before{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:11px;background:var(--mut);transition:transform .15s}
+.sw input:checked{background:var(--ice);border-color:var(--ice)}.sw input:checked:before{background:var(--bg);transform:translateX(20px)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 40px);padding:12px 20px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:500}#toast.bad{background:var(--warm)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="out" hidden><h1>Frame</h1><p id="outmsg" style="margin-top:12px"></p></main>
+<main id="app" hidden>
+<h1>Frame</h1><div id="online" role="status"><i></i><span>Connecting</span></div>
+<form id="send"><textarea id="text" maxlength="280" aria-label="Message" placeholder="Write a message for the screen"></textarea>
+<div class="seg" id="keep" role="group" aria-label="How long it stays up"></div>
+<button class="btn" id="go" disabled>Send to the frame</button></form>
+<div id="msgs"></div>
+<h2>Show now</h2><div id="pages"></div>
+<h2>Home page</h2>
+<div class="lab">Weather for</div><div class="seg" data-set="homeCity" role="group" aria-label="Weather for"></div>
+<div class="lab">Webcams from</div><div class="seg" data-set="homeCam" role="group" aria-label="Webcams from"></div>
+<div class="lab">Under the webcam</div><div class="seg" data-set="homePanel" role="group" aria-label="Under the webcam"></div>
+<h2>Pages on the frame</h2><div id="hide"></div>
+<h2>Webcams</h2><label class="sw">Play live video<input type="checkbox" role="switch" id="live"></label>
+<div class="lab">Slideshow time for each camera</div><div class="seg" data-set="camSeconds" role="group" aria-label="Slideshow time for each camera"></div>
+<h2>Go back to Home after</h2><div class="seg" data-set="homeAfterMinutes" role="group" aria-label="Go back to Home after"></div>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="config.js?v=15"></script>
+<script src="phone.js?v=15"></script>
+</body>
+</html>

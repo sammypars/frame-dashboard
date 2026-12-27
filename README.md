@@ -21,5 +21,15 @@ Live webcams only play from a website address, not from a file on your computer.
 Anyone with that full link can read your calendar, so keep it out of this repo. If it gets out, run `newKey`.
 After changing the script, use Deploy > Manage deployments > Edit > New version, or the change won't show up.
 
+## Control it from a phone
+`phone.html` sends messages to the frame and changes what it shows. It uses the calendar's Google script, so connect the calendar first.
+1. At script.google.com, open the calendar project. Next to Files, tap + > Script, name it `remote-script`, and paste in `remote-script.gs`. Save.
+2. Deploy > Manage deployments > Edit (the pencil) > Version: New version > Deploy. The link stays the same.
+3. On the frame, hold the clock for a second, tap Connect a phone, and scan the code.
+
+The phone's link has its own key, which can't read the calendar. Anyone with it can change the frame, so don't share it.
+If it gets out, open Connect a phone and tap Disconnect all phones.
+
 ## Changing things
 `config.js` has the cities, mountains, cameras and refresh times. If a live camera stops, its YouTube id probably changed: update `yt`.
+Choices made on the phone page win over the same ones in `config.js`.
