@@ -11,6 +11,7 @@ if (link && CONFIG.voiceUrl && navigator.mediaDevices) (() => {
   async function start() {
     if (state !== "idle") return;
     say("starting", "Getting ready", ""); $("heard").hidden = true; letGo = false; downAt = Date.now();
+    live({ do: "hello" }); /* opens the connection and checks this phone while you talk */
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) { free(); idle(e.name === "NotAllowedError" ? "Allow the microphone for this page in your phone’s settings, then try again." : "Couldn’t use the microphone."); return; }
     /* the first time, the phone asks for permission and the finger is long gone */
@@ -38,14 +39,14 @@ if (link && CONFIG.voiceUrl && navigator.mediaDevices) (() => {
     return v.buffer;
   }
   async function send(blob) {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 120000);
+    const c = new AbortController(), asked = Date.now(), t = setTimeout(() => c.abort(), 120000);
     try {
       const wav = await toWav(blob); if (!wav) { idle("I didn’t hear anything. Hold the button while you talk."); return; }
       let res; try { res = await fetch(CONFIG.voiceUrl + "/ask?voice=" + encodeURIComponent(choices.voice), { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "audio/wav" }, body: wav, signal: c.signal }); }
       catch (e) { throw new Error("Couldn’t connect. Check your internet and try again."); }
       const j = await res.json(); if (j.error) throw new Error(j.error);
       $("heardq").textContent = j.question; $("hearda").textContent = j.answer; $("heard").hidden = false;
-      idle(j.onFrame ? "" : "The frame isn’t connected, so the answer is only here.");
+      idle(j.onFrame ? `Answered in ${((Date.now() - asked) / 1000).toFixed(1)} seconds` : "The frame isn’t connected, so the answer is only here.");
     } catch (e) { idle(e.message); } finally { clearTimeout(t); }
   }
 

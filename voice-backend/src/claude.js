@@ -44,21 +44,40 @@ export function unmark(raw, able = true) {
   return { text, ...out };
 }
 
-/* able = a frame that can show animations and run timers is connected */
-export async function answer(env, notes, turns, question, { able = false, mood = "" } = {}) {
+/* The first full sentence of an answer that is still being written, or nothing yet.
+   "Mt. Bachelor" and "5 p.m. today" have a dot in the middle, and markers come after the words. */
+export function firstSentence(text) {
+  for (const m of text.matchAll(/[.!?]+["”’)]*\s/g)) {
+    const s = text.slice(0, m.index + m[0].length).trim();
+    if (s.length < 12 || /(^|\s)(mt|st|dr|mr|mrs|ms|vs|no|[a-z]|[ap]\.m)\.$/i.test(s)) continue;
+    return s.includes("[") ? "" : s.replace(/[*_#`]+/g, "");
+  }
+  return "";
+}
+
+/* able = a frame that can show animations and run timers is connected
+   early = told the first sentence as soon as it is written, so it can be turned into speech right away */
+export async function answer(env, notes, turns, question, { able = false, mood = "", early } = {}) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 60_000, maxRetries: 1 });
   const messages = turns.flatMap((t) => [{ role: "user", content: t.q }, { role: "assistant", content: t.a }]);
   messages.push({ role: "user", content: `<notes>\n${notes}\n</notes>\n\n<question>\n${question}\n</question>` });
   let res;
   try {
     for (let i = 0; i < 4; i++) {
-      res = await client.beta.messages.create({
+      const stream = client.beta.messages.stream({
         model: env.MODEL, max_tokens: 4000, system: [RULES, able ? CAN : CANT, FEELING[mood]].filter(Boolean).join("\n\n"), messages,
         output_config: { effort: "low" },
         tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }],
         /* if a safety check stops one model by mistake, another one answers. Haiku doesn't have this. */
         ...(/haiku/.test(env.MODEL) ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" })
       });
+      let words = "", told = false;
+      for await (const e of stream) {
+        if (e.type === "content_block_start" && /tool/.test(e.content_block.type)) { words = ""; told = false; } /* what came before a search isn't the answer */
+        if (e.type !== "content_block_delta" || e.delta.type !== "text_delta" || told || !early) continue;
+        words += e.delta.text; const s = firstSentence(words); if (s) { told = true; early(s); }
+      }
+      res = await stream.finalMessage();
       if (res.stop_reason !== "pause_turn") break;
       messages.push({ role: "assistant", content: res.content });
     }

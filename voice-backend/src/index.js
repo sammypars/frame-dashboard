@@ -10,7 +10,8 @@ const MAX_AUDIO = 1_500_000;          // about 45 seconds of 16 kHz sound
 const KNOWN_FOR = 10 * 60_000;        // how long a phone's key is trusted before asking Google again
 const QUICK_FOR = 24 * 60 * 60_000;   // the same for the remote, which checks again in the background
 const CHAT_FOR = 10 * 60_000;         // follow-up questions work for this long
-const OUTSIDE_FOR = 15 * 60_000, CALENDAR_FOR = 15 * 60_000;
+const OUTSIDE_FOR = 10 * 60_000, CALENDAR_FOR = 15 * 60_000;
+const OUTSIDE_OK = 2 * 60 * 60_000;    // weather this old still answers a question, while newer weather loads for the next one
 
 /* an error whose words are fine to show on a screen */
 class Oops extends Error { constructor(status, text) { super(text); this.status = status; } }
@@ -68,7 +69,7 @@ export class Room extends DurableObject {
     if (!/^[\w-]{16,100}$/.test(key || "")) throw new Oops(401, "Connect this phone to the frame first.");
     const id = await hash(key), known = await this.ctx.storage.get("phone"), now = Date.now();
     if (known?.id === id && now - known.at < KNOWN_FOR) return;
-    /* the remote shouldn't wait for Google, so a phone seen in the last day goes ahead while it is checked again */
+    /* nobody should wait for Google, so a phone seen in the last day goes ahead while it is checked again */
     if (quick && known?.id === id && now - known.at < QUICK_FOR) {
       this.ctx.waitUntil(this.checkPhone(key).catch(async (e) => { if (e.status === 401) await this.ctx.storage.delete("phone"); })); return;
     }
@@ -97,7 +98,7 @@ export class Room extends DurableObject {
   /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
   async webSocketMessage(ws, m) {
     if (m === "forget") await this.ctx.storage.delete("phone");
-    else if (m === "remote" || m === "mogul") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* this frame is new enough for the remote */
+    else if (m === "remote" || m === "mogul" || m === "parts") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* what this frame is new enough for */
   }
   webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   webSocketError() {}
@@ -143,10 +144,10 @@ export class Room extends DurableObject {
     return sound;
   }
 
-  /* Google can take minutes to answer, so the calendar is fetched ahead of time while a frame is connected */
+  /* Google can take minutes to answer, so the calendar and the weather are fetched ahead of time while a frame is connected */
   async alarm() {
     if (!this.frames().length) return;
-    await this.refreshCalendar();
+    await Promise.all([this.refreshCalendar(), this.refreshOutside().catch((e) => console.error("outside: " + e.message))]);
     await this.ctx.storage.setAlarm(Date.now() + CALENDAR_FOR);
   }
   async refreshCalendar() {
@@ -160,6 +161,14 @@ export class Room extends DurableObject {
     await this.ctx.storage.put("outside", next); return next;
   }
 
+  /* waits for the weather only when there is none, or it is too old to use */
+  async outside() {
+    const old = await this.ctx.storage.get("outside"), next = this.refreshOutside().catch((e) => { console.error("outside: " + e.message); return old || {}; });
+    this.ctx.waitUntil(next);
+    if (old && Date.now() - old.at < OUTSIDE_OK) return old;
+    return Promise.race([next, new Promise((r) => setTimeout(() => r(old || {}), 4000))]);
+  }
+
   /* ---------- a question ---------- */
   async count() {
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(), c = (await this.ctx.storage.get("count")) || {};
@@ -169,7 +178,8 @@ export class Room extends DurableObject {
   }
 
   async ask(request) {
-    await this.checkPhone((request.headers.get("Authorization") || "").replace(/^Bearer /, ""));
+    const began = Date.now(), took = {}, lap = (what) => { took[what] = Date.now() - began; };
+    await this.checkPhone((request.headers.get("Authorization") || "").replace(/^Bearer /, ""), true); lap("checked");
     if (!this.env.ANTHROPIC_API_KEY) throw new Oops(503, "The voice assistant isn’t set up yet: its Claude key is missing.");
     if (this.busy) throw new Oops(409, "Still working on the last question.");
     this.busy = true;
@@ -181,6 +191,7 @@ export class Room extends DurableObject {
       const body = await request.arrayBuffer();
       if (body.byteLength > MAX_AUDIO) throw new Oops(413, "That was too long. Keep it under 30 seconds.");
       await this.count();
+      const weather = this.outside();
       let question;
       if (typed) { try { question = String(JSON.parse(new TextDecoder().decode(body)).text || ""); } catch (e) { throw new Oops(400, "Couldn’t read that question."); } }
       else { this.tell({ type: "thinking", id, question: "" }); shown = true; question = await this.hear(body); }
@@ -188,24 +199,24 @@ export class Room extends DurableObject {
       if (!question) throw new Oops(422, "I didn’t catch that. Try again a little closer.");
       const asks = (await this.ctx.storage.get("asks")) || [], mood = moodOf(asks);
       await this.ctx.storage.put("asks", [...asks, Date.now()].slice(-20));
-      this.tell({ type: "thinking", id, question, mood }); shown = true;
+      this.tell({ type: "thinking", id, question, mood }); shown = true; lap("heard");
 
       const now = Date.now();
-      const old = await this.ctx.storage.get("outside");
-      /* fresh weather if it comes quickly, otherwise the last one we have */
-      const outside = await Promise.race([this.refreshOutside(), new Promise((r) => setTimeout(() => r(old || {}), 4000))]);
-      const calendar = await this.ctx.storage.get("calendar");
+      const outside = await weather, calendar = await this.ctx.storage.get("calendar");
       if (now - (calendar?.at || 0) > CALENDAR_FOR) this.ctx.waitUntil(this.refreshCalendar());
       const turns = ((await this.ctx.storage.get("turns")) || []).filter((t) => now - t.at < CHAT_FOR).slice(-6);
 
-      const able = this.frames().some((w) => w.deserializeAttachment()?.mogul); let said;
-      try { said = await answer(this.env, notes(outside, calendar), turns, question, { able, mood }); }
+      const able = this.frames().some((w) => w.deserializeAttachment()?.mogul), voice = this.voice(new URL(request.url).searchParams.get("voice"));
+      /* a frame that can play speech in two parts gets the first sentence while the rest is still being written */
+      const split = this.frames().length > 0 && this.frames().every((w) => w.deserializeAttachment()?.parts); let said, start = null;
+      const early = split && ((s) => { lap("sentence"); start = { text: s, sound: this.voiced(s, voice) }; start.sound.catch(() => {}); });
+      try { said = await answer(this.env, notes(outside, calendar), turns, question, { able, mood, early }); }
       catch (e) { console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
       const { text } = said;
       await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);
-      this.tell({ type: "answer", id, question, mood, ...said });
+      this.tell({ type: "answer", id, question, mood, ...said }); lap("answered");
       const frames = this.frames().length;
-      if (frames) this.ctx.waitUntil(this.speak(id, text, new URL(request.url).searchParams.get("voice")));
+      if (frames) this.ctx.waitUntil(this.speak(id, text, voice, start).then(() => { lap("spoken"); console.log("took " + JSON.stringify(took)); }));
       return { question, answer: text, onFrame: frames > 0 };
     } catch (e) {
       if (shown) this.tell({ type: "error", id, text: e instanceof Oops ? e.message : "Something went wrong. Try again." });
@@ -229,11 +240,20 @@ export class Room extends DurableObject {
     if (!res.ok) throw new Error("speech HTTP " + res.status);
     return res.arrayBuffer();
   }
-  async speak(id, text, voice) {
+  voice(v) { return known(v) ? v : known(this.env.VOICE) ? this.env.VOICE : "asteria"; }
+  /* if one of the newer voices fails, the usual one reads it */
+  async voiced(text, v) {
+    try { return { v, sound: await this.say(forVoice(text), v) }; }
+    catch (e) { if (!VOICES[v].two) throw e; console.error(e); const usual = this.voice(""); return { v: usual, sound: await this.say(forVoice(text), usual) }; }
+  }
+  /* start = the first sentence, already on its way to being speech. It only counts if the answer still begins with it. */
+  async speak(id, text, voice, start) {
+    const play = ({ v, sound }, more) => { this.tell({ type: "sound", id, fx: VOICES[v].fx, ...(more ? { more } : {}) }); this.tell(sound); };
     try {
-      const usual = known(this.env.VOICE) ? this.env.VOICE : "asteria"; let v = known(voice) ? voice : usual, sound;
-      try { sound = await this.say(forVoice(text), v); } catch (e) { if (!VOICES[v].two) throw e; console.error(e); v = usual; sound = await this.say(forVoice(text), v); }
-      this.tell({ type: "sound", id, fx: VOICES[v].fx }); this.tell(sound);
+      const rest = start && text.startsWith(start.text) ? text.slice(start.text.length).trim() : null;
+      if (rest === null) { play(await this.voiced(text, voice)); return; }
+      const next = rest ? this.voiced(rest, voice) : null; if (next) next.catch(() => {});
+      play(await start.sound, !!next); if (next) play(await next);
     } catch (e) { console.error(e); this.tell({ type: "silent", id }); }
   }
 }
