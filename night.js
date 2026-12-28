@@ -20,14 +20,16 @@ const Night = (() => {
     if (st.till > Date.now()) return Math.max(fade, C.tapped);
     return st.by === "button" ? 0 : fade;
   }
+  /* Mogul's file loads later. If it couldn't load, the screen still has to go dark */
+  const ringing = () => { try { return Timer.ringing; } catch (e) { return false; } }, mogul = () => { try { return Mogul; } catch (e) { return null; } };
   function look() {
     /* an answer or a ringing timer lights it too, only for as long as it's up */
-    const p = plan(), v = p || (talking || (typeof Timer !== "undefined" && Timer.ringing) ? C.tapped : 0);
+    const p = plan(), v = p || (talking || ringing() ? C.tapped : 0);
     if (v !== level) { level = v; $("night").style.opacity = 1 - v; }
     if (!v === dark) return; dark = S.dark = !v; document.body.classList.toggle("dark", dark); light(); clearTimeout(letGo);
     /* the tap that wakes it must not press what's underneath */
     if (dark) $("night").style.pointerEvents = "auto"; else letGo = setTimeout(() => { $("night").style.pointerEvents = "none"; }, 500);
-    cams.forEach((c) => c.sync()); if (typeof Mogul !== "undefined") Mogul.sync();
+    cams.forEach((c) => c.sync()); if (mogul()) mogul().sync();
   }
   function touch() {
     const lit = st.till > Date.now(); /* more taps keep it on longer */
@@ -39,5 +41,10 @@ const Night = (() => {
   setInterval(look, 1000); look(); setInterval(light, 15000);
   /* told to by voice. Off waits until he has finished saying goodnight */
   const ask = (what) => { if (what === "off") { save({ by: "button" }); look(); } else touch(); };
+  /* a file that didn't arrive leaves half a page, so try once more. Not more than every 10 minutes */
+  addEventListener("load", () => setTimeout(() => {
+    if ((mogul() && typeof vTake === "function") || !navigator.onLine || Date.now() - store.get("again", 0) < 10 * MIN) return;
+    store.set("again", Date.now()); location.reload();
+  }, 20000));
   return { look, touch, ask, talk(yes) { talking = yes; look(); } };
 })();
