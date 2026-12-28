@@ -43,7 +43,7 @@ try {
   is("Claude is told the weather, snow and calendar", /31°F, snow/.test(said) && /6 in in 24 hours/.test(said) && /Lifts open: 1 of 2/.test(said) && /Dentist/.test(said) && /Essay draft \(homework, English 11\)/.test(said) && !/Old thing/.test(said), said);
   is("no keys are in what Claude sees", !JSON.stringify(c.claude).includes(FRAME) && !JSON.stringify(c.claude).includes(PHONE));
   is("follow-ups remember the last question", c.claude.messages.length === 3 && c.claude.messages[0].content === "How deep is it?", c.claude.messages.length);
-  is("model, effort and fallback are set", c.claude.model === "claude-sonnet-5-6" && c.claude.output_config.effort === "low" && c.claude.fallbacks === "default" && /server-side-fallback/.test(c.beta), c);
+  is("model and effort are set, without the fallback that Haiku lacks", c.claude.model === "claude-haiku-5-5" && c.claude.output_config.effort === "low" && !("fallbacks" in c.claude) && !/server-side-fallback/.test(c.beta || ""), c);
   is("and the training: a day's meters and points, totals, workouts and standings", /12,000 m, 20\.5 points \| erg, 12,000 m, split 2:10/.test(said) && /Last 7 days: 12,000 m, 21\.5 points/.test(said) && /PM 2x20' \(2k\+18\)\. practice 17:30 to 19:00 at Boathouse/.test(said) && /1\. Red Oars 40/.test(said) && /so 2:18\./.test(said), said);
   if (process.env.SHOW) console.log(said);
 

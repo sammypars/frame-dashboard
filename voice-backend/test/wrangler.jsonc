@@ -4,6 +4,6 @@
   "compatibility_date": "2026-12-01",
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "vars": { "SITE": "http://localhost:8123", "MODEL": "claude-sonnet-5-6", "VOICE": "asteria", "TRAINING": "https://threshold.example/feed", "MAX_QUESTIONS": "60", "ANTHROPIC_API_KEY": "test",
+  "vars": { "SITE": "http://localhost:8123", "MODEL": "claude-haiku-5-5", "VOICE": "asteria", "TRAINING": "https://threshold.example/feed", "MAX_QUESTIONS": "60", "ANTHROPIC_API_KEY": "test",
     "CALENDAR_LINK": "https://script.google.com/macros/s/TESTID/exec?key=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
 }
