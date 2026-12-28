@@ -80,7 +80,7 @@ const Mogul = (() => {
   function pose(p, face) {
     M.pose = p; if (face) M.face = face;
     mg.className = look(p, prop(), M.mood || moodNow()); mg.style.transform = M.face === -1 ? "scaleX(-1)" : "";
-    el.style.pointerEvents = /^(walk|climb|hop|float)$/.test(p) ? "none" : ""; /* never in the way of the page buttons */
+    el.style.pointerEvents = /^(walk|climb|hop|float)$/.test(p) || (M.y > 700 && onMenu(M.x)) ? "none" : ""; /* never in the way of the page buttons */
   }
   function put(x, y, ms) {
     el.style.transition = ms ? `transform ${ms}ms linear` : "none"; el.style.transform = `translate(${x}px,${y}px)`; M.x = x; M.y = y;
@@ -140,12 +140,12 @@ const Mogul = (() => {
     const m = moodNow(), corner = Math.random() < .5 ? 140 + Math.random() * 240 : 900 + Math.random() * 60;
     if (late()) {
       if (M.pose === "sleep") { rest(600); return; }
-      run([...(M.spot === "floor" ? [] : [down()]), { ...walk(940) }, { pose: "sleep", stay: 100 }], () => rest(600)); return;
+      run([...(M.spot === "floor" ? [] : drop()), { ...walk(940) }, { pose: "sleep", stay: 100 }], () => rest(600)); return;
     }
     if (due() && Math.random() < .5) { breakTime(); return; }
     if (M.spot !== "floor") {
       const other = perches().find((q) => q.spot !== M.spot);
-      if (other && Math.random() < .55) run([{ ...other, ms: 750, pose: "hop" }, ...later(chat)], settle); else run([down()], settle);
+      if (other && Math.random() < .55) run([{ ...other, ms: 750, pose: "hop" }, ...later(chat)], settle); else run(drop(), settle);
     } else if (m === "mad" && Math.random() < .5) run([walk(Math.round(corner)), { pose: "sulk", stay: 20000 }], settle); /* turns his back on you */
     else if (Math.random() < .55 && perches().length) {
       const to = perches()[0], wall = S.screen === 1 ? 1236 : 760, y = S.screen === 0 ? 200 : to.y; /* up the edge of the webcam, or of the screen */
@@ -154,6 +154,9 @@ const Mogul = (() => {
   }
   /* decided when he gets there, because where he stands sets how much room a bubble has */
   const later = (fn) => { const s = { get pose() { this.now = this.now || fn()[0] || { pose: "idle", stay: 600 }; return this.now.pose; }, get say() { return this.now.say; }, get stay() { return this.now.stay; }, get face() { return this.now.face; } }; return [s]; };
+  /* off the thing he's on, and then clear of the page buttons, which are in the middle of the floor */
+  const onMenu = (x) => x > 390 && x < 895;
+  const drop = () => [...(M.y < FLOOR - 4 ? [down()] : []), ...(onMenu(M.x) ? [walk(M.x < 640 ? 340 : 930)] : [])];
   const down = () => ({ x: M.x, y: FLOOR, ms: Math.max(600, (FLOOR - M.y) * 4.6), pose: "float", spot: "floor" });
 
   /* ---------- bathroom breaks. What he leaves fades away after 1 to 5 minutes ---------- */
@@ -169,7 +172,7 @@ const Mogul = (() => {
   const due = () => CONFIG.mogulBreaks > 0 && Date.now() - went > CONFIG.mogulBreaks * 6e4 && $("mmess").childElementCount < 3;
   function breakTime(kindOf = pick(["pee", "poop"])) {
     went = Date.now(); const x = Math.round(Math.random() < .5 ? 150 + Math.random() * 90 : 940 + Math.random() * 20), pee = kindOf === "pee";
-    run([...(M.spot === "floor" ? [] : [down()]), { ...walk(x), get ms() { return Math.max(300, Math.abs(x - M.x) * 9); } },
+    run([...(M.spot === "floor" ? [] : drop()), { ...walk(x), get ms() { return Math.max(300, Math.abs(x - M.x) * 9); } },
       { pose: pee ? "pee" : "squat", face: 1, stay: 900, say: pee ? "Don’t look." : "One moment." },
       { pose: pee ? "pee" : "squat", face: 1, stay: 3400, say: pee ? "♪ ♫ ♪" : "Nnnngh.", do: pee ? () => leaveIt("pee", x + 52) : null },
       { x: pee ? x - 40 : x + 90, y: FLOOR, ms: 550, pose: "hop", face: pee ? 1 : -1, do: pee ? null : () => leaveIt("poop", x) },
@@ -222,7 +225,7 @@ const Mogul = (() => {
   addEventListener("screen", () => {
     const now = page(); if (now === was) return; was = now; sync(); if (!M.shown || M.pose === "sleep") return;
     const t = new DOMMatrix(getComputedStyle(el).transform); put(Math.round(t.m41), Math.round(t.m42), 0); /* where he really is, mid-step */
-    const fall = M.y < FLOOR - 4 ? [down()] : []; M.spot = "floor"; M.edge = 1240;
+    const fall = drop(); M.spot = "floor"; M.edge = 1240;
     if (M.open && M.told) tell(fall, M.told.p, M.told.text, M.told.cls); else run(fall, settle);
   }); document.addEventListener("visibilitychange", sync);
   put(M.x, M.y, 0); sync();
