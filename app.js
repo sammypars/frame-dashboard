@@ -417,8 +417,8 @@ function fit() { scale = Math.min(innerWidth / 1280, innerHeight / 800) || 1; $(
 addEventListener("resize", fit); fit();
 document.addEventListener("click", (e) => {
   if (Date.now() - swiped < 350) { e.preventDefault(); e.stopPropagation(); return; }
-  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal],[data-day],[data-more],[data-rot]"); if (!b) return; const d = b.dataset;
-  if (d.go) go(+d.go); else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if (d.day) openDay(d.day); else if ("rot" in d) setRotate(); else if ("more" in d) showCams(camView === "more" ? "" : "more"); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
+  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal],[data-day],[data-more],[data-rot],[data-train]"); if (!b) return; const d = b.dataset;
+  if (d.go) go(+d.go); else if (d.train) { T.view = d.train; safe(drawTraining); } else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if (d.day) openDay(d.day); else if ("rot" in d) setRotate(); else if ("more" in d) showCams(camView === "more" ? "" : "more"); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
 }, true);
 document.addEventListener("dragstart", (e) => e.preventDefault());
 

@@ -2,7 +2,26 @@
 /* The Training page: your own workouts, practices and meters from Threshold.
    T = { days: [{ d, off, items: [{ slot: "AM", text, more, own, done }], practice: { s, e, where } }], meters: { day: meters }, best: [{ distance, seconds }] }
    d is a day, s and e are local times, more is the coach's extra lines, own = on your own. */
-const T = { data: store.get("training", null) };
+const T = { data: store.get("training", null), view: "" };
+/* While a Winter League season is on, the page opens on it.
+   T.data.league = { name, week, weeks, weekEnds, ends, team, teamWeek: { points, meters, pointsPlace, metersPlace }, me: { weekMeters, meters, points },
+     overall: [{ place, name, color, score, me }], weekTeams: [{ place, name, color, points, meters, me }], people: [{ place, name, team, points, me }] }
+   Each list is the top three, plus your own row when it is lower. */
+const leagueOn = () => !!T.data?.league && T.data.league.ends >= today();
+const trainView = () => (leagueOn() ? T.view || "league" : "workouts");
+const trainSeg = () => (leagueOn() ? `<div class="seg" role="group" aria-label="Training">${[["league", "League"], ["workouts", "Workouts"]].map(([k, n]) => `<button type="button" data-train="${k}" aria-pressed="${trainView() === k}">${n}</button>`).join("")}</div>` : `<span class="mut" style="font-size:18px">From Threshold</span>`);
+const nth = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+const meters = (m) => Math.round(m).toLocaleString("en-US"), pts = (p) => (Math.round(p * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 });
+function drawLeague() {
+  const g = T.data.league, w = g.teamWeek, left = Math.round((D(g.weekEnds) - D(today())) / 864e5);
+  const big = (v, unit, note) => `<div><b>${v}</b><span>${unit}</span><small>${note}</small></div>`;
+  const list = (title, note, rows, val) => `<section><h2>${title}<span>${note}</span></h2>${rows.map((x) => `<div class="lrow${x.me ? " me" : ""}"><b>${x.place}</b>${x.color ? `<i style="background:${esc(x.color)}"></i>` : ""}<div class="ln"><div class="ell">${esc(x.name)}</div>${x.team ? `<small class="ell">${esc(x.team)}</small>` : ""}</div>${val(x)}</div>`).join("")}</section>`;
+  const one = (v, u, more) => `<div class="lv">${v}<small>${more || u}</small></div>`;
+  $("training").innerHTML = `<div class="row"><div><h1 class="title">${esc(g.name)}</h1><div class="mut" style="font-size:18px;line-height:24px">Week ${g.week} of ${g.weeks}, ${left > 1 ? `${left} days left` : left === 1 ? "ends tomorrow" : "ends today"}</div></div>${trainSeg()}</div>
+<div class="ltop"><section><h2>${esc(g.team)} this week</h2><div>${big(pts(w.points), "points", `${nth(w.pointsPlace)} in points`)}${big(meters(w.meters), "meters", `${nth(w.metersPlace)} in meters`)}</div></section>
+<section><h2>You</h2><div>${big(meters(g.me.weekMeters), "meters", "This week")}${big(meters(g.me.meters), "meters", "Season")}${big(pts(g.me.points), "points", "Season")}</div></section></div>
+<div class="lists">${list("Teams overall", "standings points", g.overall, (x) => one(pts(x.score), "points"))}${list("Teams this week", "so far", g.weekTeams, (x) => one(pts(x.points), "points", meters(x.meters) + " m"))}${list("Individuals", "season points", g.people, (x) => one(pts(x.points), "points"))}</div>`;
+}
 const race = (s, tenths) => { const m = Math.floor(s / 60), x = s - m * 60; return `${m}:${(tenths ? x.toFixed(1) : String(Math.round(x))).padStart(tenths ? 4 : 2, "0")}`; };
 /* "2k+18-20" means that many seconds slower than your 2k split */
 function paceOf(text, best) {
@@ -11,6 +30,7 @@ function paceOf(text, best) {
 }
 function drawTraining() {
   const x = T.data; if (!x) { $("training").innerHTML = `<div class="empty">Loading training from Threshold</div>`; return; }
+  if (trainView() === "league") { drawLeague(); return; }
   const tod = today(), best = x.best || [], day = x.days.find((y) => y.d === tod), next = x.days.filter((y) => y.d > tod).slice(0, 5);
   const card = (i) => {
     const pace = paceOf(i.text + " " + (i.more || ""), best), p = i.own ? null : day.practice;
@@ -21,7 +41,7 @@ function drawTraining() {
   const bars = seven.map((y) => `<div><b>${y.m ? (y.m / 1000).toFixed(1) : ""}</b><i style="height:${y.m ? Math.max(6, Math.round(y.m / max * 96)) : 3}px;${y.m ? "" : "background:var(--line)"}"></i>${y.d === tod ? "Today" : dfmt(y.d, { weekday: "short" })}</div>`).join("");
   const name = (m) => (m === 2000 ? "2k" : m === 5000 ? "5k" : m === 6000 ? "6k" : m + "m");
   const short = (y) => (y.off ? `<p class="mut">${esc(y.off)}</p>` : y.items.length ? y.items.map((i) => `<p><em>${i.slot}</em> ${esc(i.text)}</p>`).join("") : `<p class="mut">Nothing planned</p>`);
-  $("training").innerHTML = `<div class="row"><h1 class="title">${dfmt(tod, { weekday: "long", month: "long", day: "numeric" })}</h1><span class="mut" style="font-size:18px">From Threshold</span></div>
+  $("training").innerHTML = `<div class="row"><h1 class="title">${dfmt(tod, { weekday: "long", month: "long", day: "numeric" })}</h1>${trainSeg()}</div>
 <div class="tgrid"><section class="tcards">${cards}</section>
 <section><h2 class="sh" style="margin-top:0">Last 7 days</h2><div class="tsum">${(sum / 1000).toFixed(1)}<span>km</span></div><div class="bars tbars">${bars}</div>
 <div class="tbest">${best.map((b) => `<div>Best ${name(b.distance)}<b>${race(b.seconds, true)}</b></div>`).join("")}</div></section></div>
