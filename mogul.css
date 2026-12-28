@@ -7,7 +7,7 @@
 #mtimer{position:absolute;right:44px;top:740px;height:48px;padding:0 22px;border-radius:24px;background:var(--surf);font-size:20px;font-weight:500}#mtimer b{font-weight:500;color:var(--ice);margin-left:10px}
 
 /* what he leaves behind */
-.it{position:absolute;bottom:4px;pointer-events:none;transition:opacity 2s;transform-origin:50% 100%}.it svg{display:block;overflow:visible;width:100%;height:auto}.it.gone{opacity:0}
+.it{position:absolute;bottom:4px;pointer-events:none;transition:opacity 2s;transform-origin:50% 100%}.it svg{display:block;overflow:visible;width:100%;height:auto}.it.gone{opacity:0!important}
 .it.grow{animation:mgGrow 3s ease-out}.it.heap{animation:mgGrow .5s ease-out}.it.burst{animation:mgBurst .9s ease-out}.it.print{animation:scFade .5s}
 .it.man .s1,.it.man .s2,.it.man .s3{opacity:0;transition:opacity .25s,transform .25s;transform:translateY(-14px)}.it.man.s1 .s1,.it.man.s2 .s2,.it.man.s3 .s3{opacity:1;transform:none}
 #mbank .bank{position:absolute;bottom:0;height:40px;pointer-events:none;transform:scaleY(0);transform-origin:50% 100%}#mbank svg{display:block}
@@ -158,3 +158,23 @@
 @keyframes scSpin{to{transform:rotate(360deg)}}
 @keyframes scHop{0%,100%{transform:none}50%{transform:translateY(var(--arc,-60px))}}
 @media (prefers-reduced-motion:reduce){.mg *,#mfall i,#mbub,#scene,#scene *{animation:none!important}}
+
+/* the snowcat: same poses, on tracks */
+.mg{--fk:#0A1014;--fp:var(--b);--sn:#EAF2F5;--sn2:#C3D8E2}
+.g-cat{--b:#EE7D43;--b2:#BF5A2A;--b3:#FFB27A;--fk:#A8E4FA;--fp:#0E1A21}
+.g-cat.spring{--b:#7CC58B;--b2:#559F66;--b3:#BFE8C4}
+.g-cat.summer{--b:#35B3B0;--b2:#1F8F8D;--b3:#8FE0DC}
+.g-cat.fall{--b:#C9502F;--b2:#99371D;--b3:#F2A33A}
+.mg .bld,.mg .til,.mg .load{display:none}.mg.p-blade .bld,.mg.p-till .til,.mg.p-blade.plow .load{display:inline}.mg.summer{--sn:#F0D9A2;--sn2:#D4B878}.mg.fall{--sn:#F2A33A;--sn2:#D9693A}
+.g-cat:is(.climb,.climb-hold,.pee,.shimmy,.sulk) .front{display:none}.g-cat.tuck .aL{display:none}.g-cat .open circle{display:none}.g-cat .shd rect{fill:#FFD36E}.g-cat .shd path{stroke:#FFD36E}.g-cat .zz{transform:translate(5px,-7px)}
+.g-cat:is(.walk,.plow,.push,.strut,.climb,.groom) .wh{animation:lkRoll .7s linear infinite}
+.g-cat.plow .aL{transform:translate(48px,14px) rotate(-70deg)}.g-cat.p-blade .aL,.g-cat.p-blade .aR{transform:none}.g-cat.p-blade.plow .bd{animation:mgDigB .3s ease-in-out infinite alternate}.g-cat.p-blade.plow .load{animation:mgLoad .3s ease-in-out infinite alternate;transform-origin:140px 140px}
+.g-cat.groom .bd{animation:mgBob .3s ease-in-out infinite alternate}.g-cat.groom .til{animation:mgTill .15s linear infinite alternate}
+.g-cat .skis,.g-cat .brd{transform:translateY(4px)}.g-cat .seat{transform:translateY(24px)}.g-cat .aL{transform-origin:20px 84px}.g-cat .aR{transform-origin:100px 84px}
+.g-cat:is(.talk-on,.think,.groom,.plow) .glow{animation:lkGlow .7s ease-in-out infinite alternate}.g-cat.sleep .glow{display:none}
+.it.cord{height:7px;bottom:0;opacity:.8;background:repeating-linear-gradient(100deg,#EAF2F5 0 5px,#A9C2CF 5px 8px)}
+@keyframes lkRoll{to{transform:rotate(360deg)}}
+@keyframes lkGlow{from{opacity:.25}}
+@keyframes mgDigB{from{transform:translateX(-1px)}to{transform:translateX(3px) rotate(1.500deg)}}
+@keyframes mgLoad{to{transform:scale(1.06,1.08)}}
+@keyframes mgTill{to{transform:translateY(-2px)}}

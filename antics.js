@@ -9,14 +9,15 @@ const ANTICS = (K) => {
     blast: ["One small leak for mogulkind.", "Houston, I’m empty.", "Too much cocoa. Noted."],
     poop: ["That one’s a keeper.", "I’d give it ten minutes.", "Modern art.", "Don’t name it."],
     clean: ["Spotless. You’re welcome.", "This never happened.", "I should bill for this."],
-    shovel: ["My back. If I had one.", "Shoveling my own relatives. Awkward.", "Driveway’s clear. Sort of."],
-    snowman: ["I’ve named him Gus.", "My cousin. We don’t talk much.", "Finally, someone shorter."],
+    shovel: ["That’s what the blade is for.", "I was built for this. Literally.", "Driveway’s clear. Sort of."],
+    snowman: ["I’ve named him Gus.", "He’s no help with the plowing.", "Finally, someone shorter."],
     ski: ["Nailed it.", "Ten out of ten. I judged.", "No lift ticket required."],
-    angel: ["It’s more of a blob angel.", "Art.", "I’m stuck. No, I’m fine."],
+    angel: ["It’s more of a rectangle angel.", "Art.", "A snowcat angel. A first."],
     flower: ["Grow faster.", "I’m basically a farmer.", "For you. Don’t pick it."],
     castle: ["Move-in ready.", "Ocean view. Eventually.", "I’m the king of this."],
     surf: ["Cowabunga, technically.", "Gnarly. Is that right?"],
-    leaves: ["Worth it.", "I raked for this.", "There’s one in my hat."],
+    leaves: ["Worth it.", "I raked for this.", "There’s one in my exhaust."],
+    groom: ["Corduroy. Don’t you dare ski it yet.", "Smooth as my delivery.", "First tracks go to Sammy."],
     fun: ["Cardio. Horrible.", "I’ve still got it.", "Nobody clap. Okay, clap."]
   };
   const F = K.FLOOR, pick = K.pick, winter = () => season() === "winter", SNOWY = winter;
@@ -91,7 +92,7 @@ const ANTICS = (K) => {
   const deep = () => (level.l >= .6 || level.r >= .6 ? (level.l >= level.r || Timer.t ? "l" : "r") : "");
   /* he pushes it all to the far end, where it turns into something */
   function shovel(k = deep() || side(), then = null) {
-    const b = BANK[k], fall = season() === "fall", tool = fall ? "rake" : "shovel", thin = level[k] < .5;
+    const b = BANK[k], fall = season() === "fall", tool = fall ? "rake" : isCat ? "blade" : "shovel", thin = level[k] < .5;
     return [...(thin ? [wait("still", 1800, "Give me a second.", { do: () => pile(k, .9, 1600) })] : []), go(b.near), wait("still", 1100, fall ? "Rake time." : "Somebody has to.", { prop: tool, face: k === "l" ? -1 : 1 }),
       { x: b.far + (k === "l" ? 62 : -62), y: F, ms: 3600, pose: "plow", prop: tool, do: (ms) => { const d = bank(k); d.style.transformOrigin = k === "l" ? "0 100%" : "100% 100%"; d.style.transition = `transform ${ms}ms linear`; d.style.transform = `scale(.12,${Math.max(1, level[k] * 1.5)})`; level[k] = 0; } },
       wait("still", 900, "Phew.", { prop: tool, face: k === "l" ? -1 : 1, do: () => { const d = bank(k); d.style.transition = "opacity .8s"; d.style.opacity = 0; setTimeout(() => d.remove(), 800); if (!then) K.item("heap", b.far, 96, fall ? heapLeaves() : HEAP, 4); } }),
@@ -129,10 +130,25 @@ const ANTICS = (K) => {
       turn(1, 1050), turn(2, 850), turn(3, 1150), turn(4, 600, "tuck"), wait("stop", 1000, "", { prop: "skis", do: undo }), wait("jacks", 900), end(L.ski, at)];
   }
   const RAMP = '<svg viewBox="0 0 150 66" aria-hidden="true"><path d="M0 66Q86 62 146 2l4 64z" fill="#EAF2F5"/><path d="M40 66Q112 56 146 14l4 52z" fill="#C3D8E2"/><path d="M146 2V-22" stroke="#7A8F9B" stroke-width="3"/><path d="M146-22l-20 6 20 7z" fill="#D9793F"/></svg>';
+  /* the snowcat pushes it up in three goes, then grooms the way in */
+  function plowRamp() {
+    let d; const push = (n, sx, sy) => ({ x: 205 + n * 6, y: F, ms: 1000, pose: "plow", prop: "blade", face: 1, do: (ms) => { if (!d) { d = K.item("ramp", 300, 150, RAMP, 10); d.style.transform = "scale(.5,0)"; void d.offsetWidth; } d.style.transition = `transform ${ms}ms ease-out, opacity 2s`; d.style.transform = `scale(${sx},${sy})`; } }), back = { x: 128, y: F, ms: 650, pose: "groom", prop: "blade", face: 1 };
+    return [go(128), wait("still", 1400, "This needs a ramp.", { prop: "blade" }), push(0, .75, .3), back, push(1, .9, .68), back, push(2, 1, 1), wait("still", 900, "Structurally sound. Probably.", { prop: "blade" }), { x: 70, y: F, ms: 300, pose: "groom", face: 1 }, { x: 215, y: F, ms: 1500, pose: "groom", prop: "till", face: 1, do: (ms) => cord(40, 235, ms, 1, 0) }];
+  }
+  /* corduroy: the lines a groomer leaves. It is laid behind him as he goes. row 0 is the front one */
+  function cord(from, to, ms, dir, row) {
+    const w = to - from, d = K.item("cord", from + w / 2, w, "", 6), hide = dir > 0 ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)"; d.style.bottom = row * 7 + "px"; d.style.clipPath = hide; void d.offsetWidth; d.style.transition = `clip-path ${ms}ms linear, opacity 2s`; d.style.clipPath = "inset(0 0 0 0)";
+  }
+  /* there and back across the bottom. The piles beside the page buttons are flattened on the way */
+  function groom() {
+    const l = K.M.x < 640, a = l ? 70 : 1210, b = l ? 1210 : 70, dir = l ? 1 : -1, pass = (to, d, row) => ({ x: to, y: F, ms: 6200, pose: "groom", prop: "till", face: d, do: (ms) => { cord(0, 1280, ms, d, row); if (!row) ["l", "r"].forEach((k) => setTimeout(() => flat(k), ms * ((k === "l") === (d > 0) ? .12 : .75))); } });
+    return [go(a), wait("still", 1300, pick(["Time to groom.", "Corduroy, coming up.", "Mind the machine."]), { prop: "till", face: dir, do: () => $("mmess").querySelectorAll(".cord").forEach((c) => c.remove()) }), pass(b, dir, 0), wait("still", 500, "", { prop: "till", face: -dir }), pass(a, -dir, 1), end(L.groom, dir)];
+  }
+  function flat(k) { const d = $("mbank").querySelector("." + k); if (!d) return; level[k] = 0; d.style.transition = "transform 1.4s linear, opacity 1.4s linear"; d.style.transform = "scaleY(.1)"; d.style.opacity = 0; setTimeout(() => d.remove(), 1400); }
   /* he builds a ramp on the left, unless there is one, and flies over the page buttons */
   function jump() {
     const built = $("mmess").querySelector(".ramp:not(.gone)"), at = (x, up, ms, more) => ({ x, y: F - up, ms, pose: "ride spin", prop: "skis", ...more }), crash = Math.random() < .5;
-    return [...(built ? [] : [go(190), wait("scoop", 1400, "This needs a ramp."), wait("scoop", 3000, "", { do: () => K.item("ramp grow", 300, 150, RAMP, 10) }), wait("still", 1100, "Structurally sound. Probably.")]),
+    return [...(built ? [] : isCat ? plowRamp() : [go(190), wait("scoop", 1400, "This needs a ramp."), wait("scoop", 3000, "", { do: () => K.item("ramp grow", 300, 150, RAMP, 10) }), wait("still", 1100, "Structurally sound. Probably.")]),
       go(110), wait("still", 1500, "Watch this.", { prop: "skis" }), { x: 235, y: F, ms: 450, pose: "ride", prop: "skis" }, { x: 368, y: F - 62, ms: 380, pose: "ride", prop: "skis" },
       at(520, 210, 380, { say: "WHEEEEEE" }), at(680, 260, 380), at(840, 190, 380), at(990, 0, 420),
       ...(crash ? [wait("splat", 1300), end(["Meant to do that.", "The snow broke my fall. I am the snow.", "Did anyone film it?"])] : [{ x: 1060, y: F, ms: 350, pose: "ride", prop: "skis" }, wait("jacks", 1500, "STUCK IT!"), end(["Ten, ten, and a nine from the snowman.", "New personal best.", "Olympics, call me."], -1)])];
@@ -141,12 +157,12 @@ const ANTICS = (K) => {
   const spot = () => (Math.random() < .5 ? 160 + Math.random() * 120 : 930 + Math.random() * 60);
   const angel = () => { const x = Math.round(spot()); return [go(x), wait("still", 1000, "Timber."), wait("angel", 4200, "Swoosh. Swoosh."), { x: x + 105, y: F, ms: 600, pose: "hop", face: -1, do: () => K.item("print", x, 120, ANGEL, 5) }, end(L.angel, 1)]; };
   const DO = {
-    pee, poop, clean, shovel, rake: shovel, snowman, angel, jump, snow: () => [wait("jacks", 1800, "Let it snow.", { do: () => shower(45000, .5) })],
+    pee, poop, clean, shovel, rake: shovel, snowman, angel, jump, groom, snow: () => [wait("jacks", 1800, "Let it snow.", { do: () => shower(45000, .5) })],
     ski, surf: ride("board", "Surf’s up.", L.surf),
     flower: () => [...make("flower", 44, FLOWER, 10, "Planting something.", "can"), end(L.flower)], sandcastle: () => [...make("castle", 104, CASTLE, 10, "Digging the moat."), end(L.castle)],
     exercise: () => [go(spot()), wait("jacks", 2600, "One, two…"), wait("jacks", 2200, "…nineteen, twenty."), end(L.fun)], dance: () => [go(spot()), wait("dance", 5000, "♪ ♫ ♪"), wait("dance", 1500, "Big finish."), end(L.fun)]
   };
-  const YEAR = { winter: ["snowman", "ski", "angel", "jump"], spring: ["flower", "flower"], summer: ["sandcastle", "surf"], fall: ["rake"] };
+  const YEAR = { winter: ["snowman", "ski", "angel", "jump", "groom", "groom"], spring: ["flower", "flower"], summer: ["sandcastle", "surf"], fall: ["rake"] };
   const mess = (kindOf) => `<svg viewBox="0 0 100 60" aria-hidden="true">${MESS[kindOf]()}</svg>`;
   return { DO, mess, shower, clear, deep, wet, ideas: () => [...YEAR[season()], "exercise", "dance"], pile };
 };
