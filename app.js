@@ -130,24 +130,39 @@ async function loadSki() {
     const s = (S.ski[k] = S.ski[k] || {}), n = m.elev.length, rep = (v) => Array(n).fill(v).join(",");
     return [
       getJSON(`${OM}&latitude=${rep(m.lat)}&longitude=${rep(m.lon)}&elevation=${m.elev.map((e) => Math.round(e[1] / 3.28084)).join(",")}&forecast_days=7&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day&hourly=freezing_level_height&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max`).then((j) => { s.wx = Array.isArray(j) ? j : [j]; S.ok = Date.now(); }),
-      getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams, trails: j.trails, stations: j.stations }; })
+      getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { at: j.fetched_at, snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams, trails: j.trails, stations: j.stations }; freshen(); })
     ];
   }));
   store.set("ski", S.ski); safe(drawSki); safe(drawToday); cams.forEach((c) => c.sync());
 }
+/* The ski weather site can be hours behind, so Bachelor's stations and lifts also come through the frame's own backend */
+async function loadStations() {
+  if (!CONFIG.voiceUrl) return;
+  try { const j = await getJSON(CONFIG.voiceUrl + "/bachelor"); if (!j.stations) return; (S.ski.bachelor = S.ski.bachelor || {}).now = j; } catch (e) { return; }
+  freshen(); store.set("ski", S.ski); safe(drawSki); safe(drawToday);
+}
+function freshen() {
+  const b = S.ski.bachelor, n = b?.now; if (!n || !(n.at > Date.parse(b.rep?.at || 0))) return;
+  b.rep = { ...b.rep, stations: n.stations, ...(n.lifts?.length ? { lifts: n.lifts } : {}) };
+}
 const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams(camView === "more" ? "more" : "all"); dispatchEvent(new Event("screen")); };
 /* lift map, placed from the resorts' trail maps. lifts: [name in the feed, label, top x, y, bottom x, y, label x, y, side]
-   temps go with the mountain's elev list, top to bottom: { at: temp x, y, text: label x, y, dot: spot on the mountain, feed: weather station } */
+   spots: a reading at x, y. feed = weather station, elev = place in the mountain's elev list (its forecast fills in for a station), lift = also names that lift,
+   dot = spot on the mountain, to = line to that spot. turn: added to a wind direction so arrows blow the right way on a map with south (0) or north (180) at the top */
 const SHAPE = {
   bachelor: {
     ridge: "M0 172L70 142L150 112L226 66L290 36L344 14L392 46L446 92L520 132L610 196L704 262V424H0z", face: "M344 14L392 46L446 92L520 132L610 196L704 262V424H470L436 300L404 180z",
     lifts: [
-      [/^cloudchaser/i, "Cloudchaser", 234, 80, 18, 200, 8, 224, "start"], [/^sunrise/i, "Sunrise", 211, 188, 144, 279, 132, 284, "end"],
+      [/^cloudchaser/i, "Cloudchaser", 234, 80, 18, 200], [/^sunrise/i, "Sunrise", 211, 188, 144, 279],
       [/^summit/i, "Summit", 311, 48, 231, 181, 238, 128, "end"], [/^skyliner/i, "Skyliner", 309, 192, 228, 356, 216, 362, "end"],
-      [/^pine marten/i, "Pine Marten", 372, 192, 353, 356, 341, 366, "end"], [/^red/i, "Red Chair", 410, 238, 392, 356, 404, 362, "start"],
+      [/^pine marten/i, "Pine Marten", 372, 192, 353, 356, 341, 366, "end"], [/^red/i, "Red Chair", 410, 238, 392, 356, 418, 300, "start"],
       [/^outback/i, "Outback", 398, 184, 585, 313, 571, 334, "end"], [/^northwest/i, "Northwest", 442, 106, 688, 284, 702, 308, "end"]
     ],
-    temps: [{ at: [412, 44], text: [498, 26], feed: "summit" }, { at: [324, 146], text: [324, 104], stack: true, feed: "pine" }, { at: [396, 412], text: [482, 394], dot: [372, 397], feed: "snowplot" }]
+    turn: 0, spots: [
+      { feed: "summit", elev: 0, x: 410, y: 22 }, { feed: "northwest", name: "Top of Northwest", x: 562, y: 92, to: [554, 104, 450, 106] }, { feed: "pine", elev: 1, x: 280, y: 126 },
+      { feed: "cloudChaser", name: "Cloudchaser", lift: /^cloudchaser/i, x: 8, y: 224 }, { feed: "sunrise", name: "Sunrise", lift: /^sunrise/i, x: 76, y: 300 },
+      { feed: "snowplot", elev: 2, name: "West Village", x: 406, y: 377, dot: [390, 389] }
+    ]
   },
   willamette: {
     ridge: "M0 330L90 270L170 205L240 158L300 92L356 26L404 84L446 132L520 76L580 138L640 206L704 258V424H0z", face: "M356 26L404 84L446 132L520 76L580 138L640 206L704 258V424H480L420 220z",
@@ -156,31 +171,36 @@ const SHAPE = {
       [/^eagle peak/i, "Eagle Peak", 354, 50, 335, 352, 335, 376, "middle"], [/^sleepy hollow/i, "Sleepy Hollow", 448, 316, 434, 352, 442, 376, "middle"],
       [/^peak 2/i, "Peak 2", 520, 98, 620, 250, 620, 274, "middle"]
     ],
-    temps: [{ at: [78, 44], text: [164, 26] }, { at: [366, 238], text: [366, 196], stack: true }, { at: [500, 392], text: [586, 374] }]
+    turn: 180, spots: [{ elev: 0, x: 130, y: 22 }, { elev: 1, x: 368, y: 196 }, { elev: 2, x: 506, y: 374 }]
   }
 };
-/* temp and gusts for each height: the resort's weather station when it is fresh, else the forecast */
-function skiTemps(m, s, sh) {
-  return m.elev.map(([name, ft], i) => {
-    const c = s.wx?.[i]?.current, l = s.rep?.stations?.[sh.temps[i].feed], x = l && l[l.length - 1];
-    if (x && x.temp_f != null && Date.parse(local() + "Z") - Date.parse(x.t) < 3 * 36e5) return { name, ft, t: x.temp_f, gust: okWind(x) ? x.wind_max_mph : null };
-    return { name, ft, t: c?.temperature_2m, gust: c?.wind_gusts_10m };
+/* the latest reading at each spot: the resort's weather station when it is fresh, else the forecast, else nothing */
+function readings(m, s, sh) {
+  return sh.spots.map((p) => {
+    const e = m.elev[p.elev], v = { ...p, name: p.name || e[0], ft: e?.[1] }, l = s.rep?.stations?.[p.feed], x = l?.[l.length - 1], c = s.wx?.[p.elev]?.current;
+    if (x && Date.parse(local() + "Z") - Date.parse(x.t) < 3 * 36e5) return { ...v, at: x.t, t: x.temp_f, depth: x.depth, ...(okWind(x) ? { wind: x.wind_avg_mph, gust: x.wind_max_mph, dir: x.wind_dir } : {}) };
+    return c ? { ...v, t: c.temperature_2m, ...(p.feed === "snowplot" ? {} : { wind: c.wind_speed_10m, gust: c.wind_gusts_10m, dir: c.wind_direction_10m }) } : v;
   });
 }
 function liftMap(m, s, sh, lifts) {
   const say = (x, y, t, o = "") => `<text x="${x}" y="${y}" ${o}>${t}</text>`;
+  const mut = 'font-weight="400" fill="#93A7B3"', state = (re) => { const st = lifts.find((l) => re.test(l.name || ""))?.status || ""; return { on: /^open/i.test(st), word: /^open/i.test(st) ? "" : /hold/i.test(st) ? "on hold" : st.toLowerCase() }; };
   const lines = sh.lifts.map(([re, label, x1, y1, x2, y2, lx, ly, side]) => {
-    const st = lifts.find((l) => re.test(l.name || ""))?.status || "", on = /^open/i.test(st), c = on ? "#8FD6F2" : "#7A8F9B", word = on ? "" : /hold/i.test(st) ? "on hold" : st.toLowerCase();
+    const { on, word } = state(re), c = on ? "#8FD6F2" : "#7A8F9B";
     const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="${on ? c : "#0A1014"}" stroke="${c}" stroke-width="2"/>`;
     return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${on ? 4 : 2.5}" stroke-linecap="round"${on ? "" : ' stroke-dasharray="3 8"'}/>${dot(x1, y1)}${dot(x2, y2)}`
-      + `<g text-anchor="${side}" fill="${on ? "#EAF2F5" : "#93A7B3"}">${say(lx, ly, label)}${word ? say(lx, ly + 18, esc(word), 'font-weight="400"') : ""}</g>`;
+      + (lx == null ? "" : `<g text-anchor="${side}" fill="${on ? "#EAF2F5" : "#93A7B3"}">${say(lx, ly, label)}${word ? say(lx, ly + 18, esc(word), 'font-weight="400"') : ""}</g>`);
   }).join("");
-  const temps = skiTemps(m, s, sh).map((v, i) => {
-    const p = sh.temps[i], [tx, ty] = p.text, gust = v.gust == null ? "" : `Gusts ${r(v.gust)} mph`, mut = 'font-weight="400" fill="#93A7B3"', ft = `${v.ft.toLocaleString()} ft`;
-    return `${p.dot ? `<circle cx="${p.dot[0]}" cy="${p.dot[1]}" r="5" fill="#EAF2F5"/>` : ""}<g fill="#EAF2F5">${say(...p.at, r(v.t) + (v.t == null ? "" : "°"), 'font-size="46" font-weight="300"')}`
-      + (p.stack ? say(tx, ty, esc(v.name)) + say(tx, ty + 62, gust || ft, mut) : say(tx, ty, `${esc(v.name)} <tspan ${mut}>${gust ? ft : ""}</tspan>`) + say(tx, ty + 20, gust || ft, mut)) + "</g>";
+  const got = readings(m, s, sh), at = got.map((v) => v.at || "").sort().pop();
+  const spots = got.map((v) => {
+    const { x, y } = v, l = v.lift && state(v.lift), some = v.t != null || v.wind != null, side = v.t == null ? x : x + 66;
+    const wind = v.wind != null ? `<path transform="translate(${side + 7} ${y + 16}) rotate(${Math.round(v.dir || 0) + sh.turn})" d="M0 8V-7M-5 -2L0 -8L5 -2" fill="none" stroke="#8FD6F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${say(side + 20, y + 21, `${r(v.wind)} ${compass(v.dir)}`)}${say(side, y + 40, `Gusts ${r(v.gust)}`, mut)}`
+      : v.depth != null ? say(side, y + 21, inch(v.depth)) + say(side, y + 40, "deep", mut) : "";
+    return `${v.dot ? `<circle cx="${v.dot[0]}" cy="${v.dot[1]}" r="5" fill="#EAF2F5"/>` : ""}${v.to && some ? `<path d="M${v.to[0]} ${v.to[1]}L${v.to[2]} ${v.to[3]}" stroke="#5C707C"/>` : ""}`
+      + (v.to && !some ? "" : `<g fill="#EAF2F5">${say(x, y, `${esc(v.name)} <tspan ${mut}>${l ? esc(l.word) : v.ft ? v.ft.toLocaleString() + " ft" : ""}</tspan>`)}${some || !v.lift ? say(x - 2, y + 38, v.t != null ? r(v.t) + "°" : some ? "" : "–", 'font-size="38" font-weight="300"') + wind : ""}</g>`);
   }).join("");
-  return `<svg role="img" aria-label="Lift map with temperatures" width="704" height="424" viewBox="0 0 704 424" style="display:block;margin-top:6px"><g font-family="Geist,sans-serif" font-size="16" font-weight="500"><path d="${sh.ridge}" fill="#15232C"/><path d="${sh.face}" fill="#1D313D"/>${lines}${temps}</g></svg>`;
+  const note = got.some((v) => v.t != null) ? `<g text-anchor="end">${say(702, 396, !at ? "From the forecast" : got.some((v) => v.t != null && !v.at) ? hour(at) + " readings and forecast" : "Measured at " + hour(at), mut)}${say(702, 414, "Wind in mph at lift tops", mut)}</g>` : "";
+  return `<svg role="img" aria-label="Lift map with temperature and wind" width="704" height="424" viewBox="0 0 704 424" style="display:block;margin-top:6px"><g font-family="Geist,sans-serif" font-size="16" font-weight="500"><path d="${sh.ridge}" fill="#15232C"/><path d="${sh.face}" fill="#1D313D"/>${lines}${spots}${S.mtn === "willamette" ? "" : note}</g></svg>`;
 }
 function drawSki() {
   const m = CONFIG.mountains[S.mtn], s = S.ski[S.mtn] || {}, sh = SHAPE[S.mtn], rep = s.rep?.snow_report, notes = [];
@@ -546,11 +566,11 @@ const cams = [], [homeEl, skiEl] = document.querySelectorAll("[data-camera]");
 cams.push(new Camera(homeEl, CONFIG.homeCam, 0), new Camera(skiEl, S.mtn, 3)); const skiCam = cams[1];
 swipe($("pager"), step);
 go(0); tick(); setInterval(tick, 1000); drawWeather(); safe(drawSki);
-loadWeather().then(() => cams.forEach((c) => c.sync())); loadSki(); loadCal();
+loadWeather().then(() => cams.forEach((c) => c.sync())); loadSki(); loadStations(); loadCal();
 const every = (m, f) => setInterval(f, m * 6e4);
-every(CONFIG.weatherMinutes, () => { loadWeather(); loadSki(); }); every(CONFIG.calendarMinutes, loadCal);
+every(CONFIG.weatherMinutes, () => { loadWeather(); loadSki(); }); every(CONFIG.stationMinutes, loadStations); every(CONFIG.calendarMinutes, loadCal);
 every(CONFIG.photoMinutes, () => { cams.forEach((c) => { if (!c.playing && !c.paused) c.photo(); c.sync(); }); if (camView === "all" || camView === "one") camPhotos(); });
-addEventListener("online", () => { loadWeather(); loadSki(); loadCal(); });
+addEventListener("online", () => { loadWeather(); loadSki(); loadStations(); loadCal(); });
 document.addEventListener("visibilitychange", () => cams.forEach((c) => c.sync()));
 let idle;
 function goHome() {

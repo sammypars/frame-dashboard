@@ -17,6 +17,10 @@ const frame = (key, origin = Origin) => new Promise((ok) => {
 try {
   for (let i = 0; i < 100; i++) { try { await fetch(base + "/__log"); break; } catch (e) { if (/failed to start/.test(out)) break; await wait(300); } }
   is("other websites get nothing", (await fetch(base + "/ask", { method: "POST", headers: { Origin: "https://evil.example" } })).status === 404);
+  const get = (h) => fetch(base + "/bachelor", { headers: h }), b1 = await get({ Origin }), b = await b1.json(); await get({ Origin });
+  is("the ski page gets station readings, newest last, with a broken sensor left blank", b1.headers.get("access-control-allow-origin") === Origin && b.stations.northwest.length === 2 && b.stations.northwest[1].temp_f === null && b.stations.northwest[1].wind_max_mph === 40 && b.lifts[0].status === "closed", b);
+  is("the resort is asked once, not every time", (await log()).filter((x) => x.bachelor).length === 2);
+  is("other websites don't get the readings", (await get({ Origin: "https://evil.example" })).status === 404);
   const pub = await (await fetch(base + "/threshold-key")).json();
   is("the key Threshold checks is public, and only the public half", Object.keys(pub).sort().join() === "crv,kty,x,y", pub);
   is("a wrong phone key is refused", (await typed("hi", { Authorization: "Bearer " + "b".repeat(32) })).status === 401);

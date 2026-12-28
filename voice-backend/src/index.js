@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { answer } from "./claude.js";
 import { moodOf } from "./mood.js";
+import { bachelor } from "./bachelor.js";
 import { VOICES, known } from "./voices.js";
 import { loadCalendar, loadOutside, notes } from "./facts.js";
 import { loadTraining, publicKey, trainingNotes } from "./training.js";
@@ -24,6 +25,7 @@ export default {
     if (path === "/threshold-key" && request.method === "GET") return env.ROOM.get(env.ROOM.idFromName("home")).fetch(request);
     if (request.headers.get("Origin") !== env.SITE) return new Response("Not found", { status: 404 });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
+    if (path === "/bachelor" && request.method === "GET") { const b = await bachelor(); return Response.json(b || { error: "Couldn’t reach Mt. Bachelor." }, { status: b ? 200 : 502, headers: cors(env) }); }
     const ok = (path === "/frame" && request.headers.get("Upgrade") === "websocket") || ((path === "/ask" || path === "/live") && request.method === "POST");
     if (!ok) return new Response("Not found", { status: 404, headers: cors(env) });
     return env.ROOM.get(env.ROOM.idFromName("home")).fetch(request);

@@ -52,6 +52,7 @@ const CONFIG = {
   gridEvery: 3,         // slideshow: show the grid after this many webcams
   photoMinutes: 5,      // how often webcam photos refresh
   weatherMinutes: 15,
+  stationMinutes: 10,   // how often to check Mt. Bachelor's weather stations and lifts
   calendarMinutes: 5,
   homeAfterMinutes: 5,  // goes back to Home when nobody has touched it
   night: {              // times are 24-hour. The screen fades from dim to off, and comes back at on

@@ -22,6 +22,8 @@ globalThis.fetch = async (input, init) => {
       standings: { overall: [{ place: 1, name: "Red Oars", score: 40, me: true }], byPoints: [{ ...me, value: 90.5 }], byMeters: [{ ...me, value: 50000 }], weekPoints: [{ ...me, value: 20.5 }], weekMeters: [{ ...me, value: 12000 }] },
       history: [{ d: day(-1), m: 12000, p: 20.5, did: ["erg, 12,000 m, split 2:10"] }, { d: day(-40), m: 8000, did: ["on the water, 8,000 m"] }], bonusDays: { [day(-2)]: 1 } });
   }
+  if (u.hostname === "api.mtbachelor.com") { log.push({ bachelor: u.pathname }); return u.pathname.endsWith("/lifts") ? J([{ name: "Summit", status: "closed", type: "quad", season: "winter", hours: "x" }])
+    : J({ northwest: [{ timestamp: "2026-12-28T07:00:00.000Z", temperature: "NAN", windSpeedAvg: 16, windDirAvg: 160, windSpeedMax: 40 }, { timestamp: "2026-12-28T06:00:00.000Z", temperature: "20" }] }); }
   if (u.hostname === "sammypars.github.io") return J({ snow_report: { date: "2026-12-27 07:30:00", base_depth: 41, computed: { "24_hour": 6, "48_hour": 9, "7_day": 31 } }, lifts: [{ name: "Little Pine", status: "open", season: "winter" }, { name: "Summit", status: "closed", season: "winter" }] });
   if (u.hostname === "api.anthropic.com") {
     const b = await q.json(); log.push({ claude: b, beta: q.headers.get("anthropic-beta") });
