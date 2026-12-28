@@ -22,6 +22,13 @@ export async function loadTraining(url, storage) {
   const res = await fetch(url, { headers: { "x-at": at, "x-sig": btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error("HTTP " + res.status);
   const j = await res.json(); if (!Array.isArray(j.page?.days) || !Array.isArray(j.history)) throw new Error("no training in the answer");
+  /* one list with everyone's points and meters side by side */
+  const s = j.standings;
+  if (j.page.league && s) {
+    const all = s.byPoints.map((x) => { const m = s.byMeters.find((y) => y.name === x.name && y.team === x.team); return { place: x.place, name: x.name, team: x.team, points: x.value, meters: m?.value || 0, metersPlace: m?.place || 0, ...(x.me ? { me: true } : {}) }; });
+    const top = all.slice(0, 6), me = all.find((x) => x.me); if (me && !top.includes(me)) top[5] = me;
+    j.page.league.people = top;
+  }
   return j;
 }
 

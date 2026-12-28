@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0A1014">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Home screen</title>
-<link rel="stylesheet" href="mogul.css?v=40">
+<link rel="stylesheet" href="mogul.css?v=41">
 <style>
 @font-face{font-family:Geist;src:url(fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--bg:#0A1014;--ink:#EAF2F5;--mut:#93A7B3;--ice:#8FD6F2;--warm:#FFB27A;--line:#22303A;--surf:#1B2932}
@@ -148,7 +148,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 .ltop section{padding:20px 28px 20px;border-radius:28px;background:#111B22}.ltop h2{font-size:20px;line-height:26px;font-weight:500}
 .ltop section>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:20px;margin-top:10px}
 .ltop b{display:block;font-size:54px;line-height:62px;font-weight:300;letter-spacing:-2px}.ltop div span{font-size:18px;line-height:24px;color:var(--mut)}.ltop small{display:block;margin-top:2px;font-size:18px;line-height:24px;color:var(--ice)}
-.lists{display:grid;grid-template-columns:272px 528px 320px;gap:0 36px;margin-top:22px}
+.lists{display:grid;grid-template-columns:272px 488px 360px;gap:0 36px;margin-top:22px}
 .lists h2{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:10px;font-size:22px;line-height:28px;font-weight:500}.lists h2 span{font-size:16px;font-weight:400;color:var(--mut)}
 .lrow{display:flex;align-items:center;gap:14px;height:84px;border-top:1px solid var(--line);font-size:22px;line-height:28px}
 .lrow>b{width:26px;font-size:36px;font-weight:300;color:var(--mut)}.lrow>i{flex:none;width:14px;height:14px;border-radius:7px;box-shadow:0 0 0 1px #5C707C}
@@ -159,7 +159,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 .ltop .pod>div{align-items:end;gap:10px;height:158px;margin-top:4px;text-align:center}.pod strong{display:block;font-size:18px;line-height:22px;font-weight:500}.pod em{display:block;font-style:normal;font-size:24px;line-height:28px}.ltop .pod small{margin:0;font-size:15px;line-height:19px;color:var(--mut)}
 .pod i{display:block;margin-top:6px;border-radius:12px 12px 0 0;background:#22333E;font-style:normal;font-size:24px;line-height:32px;font-weight:500}.pod .p1 i{height:76px}.pod .p2 i{height:54px}.pod .p3 i{height:36px}
 .pod .me strong,.pod .me em{color:var(--warm)}.ltop .pod .me small{color:var(--warm)}.pod .me i{background:var(--warm);color:var(--bg)}
-.lc{width:88px;text-align:right}.lweek .lv{width:58px}.lists .lweek h2{justify-content:flex-end;gap:12px}.lweek h2{white-space:nowrap}.lweek h2 span{width:88px;text-align:right}.lweek h2 span:first-of-type{margin-left:auto}.lists .lweek h2 span:last-child{width:58px;color:var(--ink)}.lrow.me .ln>div,.lrow.me>b,.lrow.me .lv{color:var(--warm)}
+.lc{width:88px;text-align:right}.lweek .lv{width:58px}.lists .lweek.lpeople h2 span:first-of-type,.lpeople .ln+.lc{width:60px}.lists .lweek.lpeople h2 span:last-child{width:88px;color:var(--mut)}.lists .lweek h2{justify-content:flex-end;gap:12px}.lweek h2{white-space:nowrap}.lweek h2 span{width:88px;text-align:right}.lweek h2 span:first-of-type{margin-left:auto}.lists .lweek h2 span:last-child{width:58px;color:var(--ink)}.lrow.me .ln>div,.lrow.me>b,.lrow.me .lv{color:var(--warm)}
 /* settings */
 #set{position:absolute;inset:0;background:rgba(4,8,11,.86);display:grid;place-items:center}
 #set form{width:720px;padding:36px 40px;border-radius:28px;background:#111A20;display:flex;flex-direction:column;gap:18px;font-size:18px;line-height:26px}
@@ -238,17 +238,17 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <div id="ans" role="status" hidden><div id="answho"></div><div class="body"><div id="anstext"></div></div><div class="row" style="gap:20px"><div class="vol"><button type="button" aria-label="Volume"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><input type="range" min="0" max="100" step="1" aria-label="Volume"></div><button type="button" id="ansplay" hidden>Play the answer</button><button type="button" id="ansx">Stop</button></div></div>
 </div>
 <div id="night" aria-hidden="true"></div>
-<script src="config.js?v=40"></script>
-<script src="app.js?v=40"></script>
-<script src="night.js?v=40"></script>
-<script src="training.js?v=40"></script>
-<script src="remote.js?v=40"></script>
-<script src="looks.js?v=40"></script>
-<script src="scenes.js?v=40"></script>
-<script src="ledges.js?v=40"></script>
-<script src="antics.js?v=40"></script>
-<script src="mogul.js?v=40"></script>
-<script src="voice-fx.js?v=40"></script>
-<script src="voice.js?v=40"></script>
+<script src="config.js?v=41"></script>
+<script src="app.js?v=41"></script>
+<script src="night.js?v=41"></script>
+<script src="training.js?v=41"></script>
+<script src="remote.js?v=41"></script>
+<script src="looks.js?v=41"></script>
+<script src="scenes.js?v=41"></script>
+<script src="ledges.js?v=41"></script>
+<script src="antics.js?v=41"></script>
+<script src="mogul.js?v=41"></script>
+<script src="voice-fx.js?v=41"></script>
+<script src="voice.js?v=41"></script>
 </body>
 </html>
