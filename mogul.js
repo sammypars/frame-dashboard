@@ -91,9 +91,9 @@ const Mogul = (() => {
     clearTimeout(timer); hush();
     const next = (i) => {
       if (i === steps.length) { if (then) then(); return; }
-      const s = steps[i], x = s.x ?? M.x, y = s.y ?? M.y; hush(); if (s.spot) { M.spot = s.spot; M.edge = s.edge || 1240; }
-      if (s.do) s.do(); pose(s.pose, s.face || (x > M.x ? 1 : x < M.x ? -1 : 0)); if (x !== M.x || y !== M.y) put(x, y, s.ms || 0);
-      if (s.say) say(s.say, "sm"); timer = setTimeout(() => next(i + 1), (s.ms || 0) + (s.stay || 0));
+      const s = steps[i], x = s.x ?? M.x, y = s.y ?? M.y, ms = s.ms || 0; hush(); if (s.spot) { M.spot = s.spot; M.edge = s.edge || 1240; }
+      if (s.do) s.do(); pose(s.pose, s.face || (x > M.x ? 1 : x < M.x ? -1 : 0)); if (x !== M.x || y !== M.y) put(x, y, ms);
+      if (s.say) say(s.say, "sm"); timer = setTimeout(() => next(i + 1), ms + (s.stay || 0));
     };
     next(0);
   }
@@ -120,7 +120,7 @@ const Mogul = (() => {
   function say(text, cls) {
     const b = bub, up = M.spot === "clock"; b.hidden = false; b.className = cls || ""; b.textContent = text;
     const left = M.x + (up ? 62 : 46), room = M.edge - left;
-    b.style.left = left + "px"; b.style.maxWidth = Math.min(520, room) + "px"; b.style.bottom = (up ? Math.max(20, 800 - M.y - 40) : 800 - M.y + (M.spot === "floor" ? 34 : 8)) + "px";
+    b.style.left = left + "px"; b.style.maxWidth = Math.min(520, room) + "px"; b.style.bottom = (up ? Math.max(20, 800 - M.y - 40) : 800 - M.y + (M.spot === "floor" ? 74 : 8) /* above the page buttons */) + "px";
     b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
   }
   const hush = () => { bub.hidden = true; };
@@ -128,7 +128,7 @@ const Mogul = (() => {
 
   /* ---------- wandering ---------- */
   function rest(s = CONFIG.mogulRests * (.6 + Math.random() * .8)) { clearTimeout(timer); if (seen() && !M.open) timer = setTimeout(wander, s * 1000); }
-  function settle() { pose(M.spot === "floor" ? "still" : "sit"); rest(); }
+  function settle() { hush(); pose(M.spot === "floor" ? "still" : "sit"); rest(); }
   function chat() {
     if (!room() || Math.random() > .5) return [];
     const m = moodNow(), news = m ? [] : newsLine(), l = m ? LINES[m] : LINES[season()];
