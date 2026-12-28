@@ -23,15 +23,17 @@ The frame can show an animation with some answers. To show one, end with a line 
 [scene: timer] how long is left on the timer. You can't see the time left, so say it's on the screen
 [timer: 600 Pasta] start a timer: the seconds, then a name of one to three words. A new timer replaces the old one
 [timer: off] stop the timer
+[break: pee] or [break: poop] go to the bathroom on the screen, when asked to. It's a running joke in this home and you really do it, so say yes with a few funny words, never a refusal. Pick one if it isn't said which
 For a small question, such as the time, one event or whether to wear a jacket, just answer. Keep the words under 200 characters, with or without an animation, so they fit in your speech bubble.`;
 
 const SCENES = { weather: /^(bend|eugene|lowell)$/, peak: /^(bachelor|willamette)$/, day: /^\d{4}-\d\d-\d\d$/, homework: /^$/, snow: /^(bachelor|willamette)$/, timer: /^$/ };
 /* Takes the marker lines off an answer and checks them. Anything unknown is dropped, so the words always work on their own. */
 export function unmark(raw, able = true) {
   const out = {};
-  const text = raw.replace(/\[\s*(scene|timer)\s*:\s*([^\]\n]*)\]/gi, (_, what, rest) => {
+  const text = raw.replace(/\[\s*(scene|timer|break)\s*:\s*([^\]\n]*)\]/gi, (_, what, rest) => {
     const [first, ...more] = rest.trim().split(/\s+/), arg = more.join(" "); if (!able) return "";
     if (what.toLowerCase() === "scene") { const a = arg.toLowerCase(), n = /^weather$/i.test(first) && SCENES.peak.test(a) ? "peak" : first.toLowerCase(); /* ski areas have their own picture */ if (Object.hasOwn(SCENES, n) && SCENES[n].test(a)) out.scene = { name: n, arg: a }; }
+    else if (what.toLowerCase() === "break") { if (/^(pee|poop)$/i.test(first)) out.go = first.toLowerCase(); }
     else if (/^off$/i.test(first)) out.timer = null;
     else if (/^\d+$/.test(first) && +first >= 1 && +first <= 86400) { out.timer = { seconds: +first, label: arg.slice(0, 30) || "Timer" }; out.scene = { name: "timer", arg: "" }; }
     return "";
@@ -69,5 +71,5 @@ export async function answer(env, notes, turns, question, { able = false, mood =
   const from = res.content.findLastIndex((b) => /tool/.test(b.type)) + 1;
   const text = res.content.slice(from).filter((b) => b.type === "text").map((b) => b.text).join("");
   const said = unmark(text, able);
-  return said.text ? said : { ...said, text: said.timer ? "Timer’s on." : said.timer === null ? "Timer’s off." : "Sorry, I couldn’t find an answer." };
+  return said.text ? said : { ...said, text: said.go ? "Be right back." : said.timer ? "Timer’s on." : said.timer === null ? "Timer’s off." : "Sorry, I couldn’t find an answer." };
 }

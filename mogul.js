@@ -188,19 +188,20 @@ const Mogul = (() => {
   /* true when he takes it. Otherwise voice.js uses the big page, as before */
   function think(question, mood) {
     if (!isOn() || busy()) return false;
-    if (Timer.ringing) Timer.stop(); M.mood = mood; shut(); open(); $("ans").hidden = true;
+    if (Timer.ringing) Timer.stop(); M.mood = mood; M.go = ""; shut(); open(); $("ans").hidden = true;
     tell(getTo(home()), "think", question && question.length > 90 ? question.slice(0, 88) + "…" : question, "q"); return true;
   }
   function answer(m) {
     if (!isOn() || busy()) return false;
-    M.mood = m.mood || "";
+    M.mood = m.mood || ""; M.go = "";
     const html = m.scene && SCENES[m.scene.name] && SCENES[m.scene.name](m.scene.arg, m);
     if (html) { clearTimeout(timer); hush(); open(); show(m.scene.name, html); return true; }
     if (m.text.length > 240) { leave(); return false; }
+    M.go = Object.hasOwn(MESS, m.go) ? m.go : ""; /* asked to take a bathroom break: he goes once he has said his line */
     shut(); open(); tell(getTo(home()), "talk", m.text, m.text.length > 130 ? "long" : ""); return true;
   }
-  function doneTalking() { if (!M.open || M.scene) return; if (M.told) M.told.p = "idle"; pose("idle"); }
-  function leave() { M.open = false; M.mood = ""; shut(); hush(); clearTimeout(timer); sync(); if (seen()) { pose("idle"); rest(8); } }
+  function doneTalking() { if (!M.open || M.scene) return; if (M.told) M.told.p = "idle"; pose("idle"); if (M.go) { const id = VO.id; setTimeout(() => { if (M.go && VO.id === id) vClose(); }, 1500); } }
+  function leave() { const go = M.go; M.go = ""; M.open = false; M.mood = ""; shut(); hush(); clearTimeout(timer); sync(); if (seen()) { if (go) { breakTime(go); return; } pose("idle"); rest(8); } }
   function close() { if (M.open) leave(); }
 
   /* ---------- full-screen answers ---------- */

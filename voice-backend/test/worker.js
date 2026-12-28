@@ -21,6 +21,7 @@ globalThis.fetch = async (input, init) => {
     if (mode === "refusal") return M([], "refusal");
     if (mode === "scene") return M([{ type: "text", text: "Snowing, obviously. I had a hand in it.\n[scene: weather bend]" }]);
     if (mode === "peak") return M([{ type: "text", text: "Cold up there.\n[scene: weather bachelor]" }]);
+    if (mode === "break") return M([{ type: "text", text: "Finally, someone asked.\n[break: poop]" }]);
     if (mode === "timer") return M([{ type: "text", text: "Ten minutes, starting now.\n[timer: 600 Pasta]" }]);
     if (mode === "odd") return M([{ type: "text", text: "Hello there.\n[scene: <img src=x>]\n[timer: 99999999 x]" }]);
     if (mode === "slow") await new Promise((r) => setTimeout(r, 1500));
