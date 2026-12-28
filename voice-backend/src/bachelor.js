@@ -13,7 +13,7 @@ async function load() {
   for (const [k, rows] of Object.entries(st || {})) if (Array.isArray(rows)) stations[k] = rows
     .map((s) => ({ t: s.timestamp, temp_f: n(s.temperature), depth: n(s.depth), wind_avg_mph: n(s.windSpeedAvg), wind_dir: n(s.windDirAvg), wind_max_mph: n(s.windSpeedMax) })).sort((a, b) => (a.t < b.t ? -1 : 1));
   if (!Object.values(stations).some((l) => l.length)) throw new Error("no stations");
-  return { at: Date.now(), stations, lifts: (Array.isArray(li) ? li : []).map((l) => ({ name: l.name, status: l.status, type: l.type, season: l.season })) };
+  return { at: Date.now(), stations, lifts: (Array.isArray(li) ? li : []).map((l) => ({ name: l.name, status: l.status, type: l.type, season: l.season, hours: l.hours })) };
 }
 /* old readings beat none: each one carries its own time, and the page skips any that are too old */
 export async function bachelor() {

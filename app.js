@@ -130,7 +130,7 @@ async function loadSki() {
     const s = (S.ski[k] = S.ski[k] || {}), n = m.elev.length, rep = (v) => Array(n).fill(v).join(",");
     return [
       getJSON(`${OM}&latitude=${rep(m.lat)}&longitude=${rep(m.lon)}&elevation=${m.elev.map((e) => Math.round(e[1] / 3.28084)).join(",")}&forecast_days=7&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day&hourly=freezing_level_height&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max`).then((j) => { s.wx = Array.isArray(j) ? j : [j]; S.ok = Date.now(); }),
-      getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { at: j.fetched_at, snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams, trails: j.trails, stations: j.stations }; freshen(); })
+      getJSON(`${CONFIG.skiData}${m.file}?t=${Math.floor(Date.now() / 3e5)}`).then((j) => { s.rep = { at: j.fetched_at, snow_report: j.snow_report, lifts: j.lifts, webcams: j.webcams, trails: j.trails, stations: j.stations }; sawLifts(s, j.lifts, j.fetched_at); freshen(); })
     ];
   }));
   store.set("ski", S.ski); safe(drawSki); safe(drawToday); cams.forEach((c) => c.sync());
@@ -143,7 +143,28 @@ async function loadStations() {
 }
 function freshen() {
   const b = S.ski.bachelor, n = b?.now; if (!n || !(n.at > Date.parse(b.rep?.at || 0))) return;
-  b.rep = { ...b.rep, stations: n.stations, ...(n.lifts?.length ? { lifts: n.lifts } : {}) };
+  sawLifts(b, n.lifts, n.at); b.rep = { ...b.rep, stations: n.stations, ...(n.lifts?.length ? { lifts: n.lifts } : {}) };
+}
+/* A resort marks the lifts it plans to run "expected" each morning, and everything "closed" at night.
+   So remember which lifts were expected, open or on hold today: a closed lift that wasn't one of them isn't running today */
+const running = (l) => /^open|hold|expect|sched/i.test(l.status || ""), realLifts = (l) => (l || []).filter((x) => x.season !== "summer" && !/carpet/i.test((x.type || "") + (x.name || "")));
+function sawLifts(s, lifts, at) {
+  const day = today(); if (!at || local(new Date(at)).slice(0, 10) !== day) return;
+  if (s.seen?.day !== day) s.seen = { day, names: [] };
+  for (const l of lifts || []) if (running(l) && !s.seen.names.includes(l.name)) s.seen.names.push(l.name);
+}
+/* a lift's day: open, due (will open), hold, off (not today) or closed, and the words for it */
+function liftDay(s, l) {
+  const st = l?.status || "", t = (l?.hours || "").match(/(\d+)(?::(\d+))?\s*([ap])[^\d]*(\d+)(?::(\d+))?\s*([ap])/i), at = (h, m, ap) => (h % 12 + (/p/i.test(ap) ? 12 : 0)) * 60 + +(m || 0), now = +local().slice(11, 13) * 60 + +local().slice(14, 16);
+  if (/^open/i.test(st)) return { is: "open", word: "open" };
+  if (/hold/i.test(st)) return { is: "hold", word: "on hold" };
+  if (running(l || {})) return { is: "due", word: !t ? "scheduled" : now < at(t[1], t[2], t[3]) ? `opens ${t[1]}${+t[2] ? ":" + t[2] : ""} ${/p/i.test(t[3]) ? "PM" : "AM"}` : "not open yet" };
+  if (l && (s.rep?.lifts || []).some(running) && s.seen?.day === today() && !s.seen.names.includes(l.name) && now < (t ? at(t[4], t[5], t[6]) : 960)) return { is: "off", word: "not today" };
+  return { is: "closed", word: st.toLowerCase() };
+}
+function liftLine(s) {
+  const l = realLifts(s.rep?.lifts), is = l.map((x) => liftDay(s, x).is), n = (k) => is.filter((x) => x === k).length;
+  return !l.length ? "" : n("open") ? `${n("open")} of ${l.length} lifts open` : n("due") ? `${n("due")} lifts scheduled` : n("hold") ? `${n("hold")} of ${l.length} lifts on hold` : "Lifts closed";
 }
 const setMtn = (k) => { S.mtn = k; store.set("mtn", k); safe(drawSki); skiCam.use(k); if (camView) showCams(camView === "more" ? "more" : "all"); dispatchEvent(new Event("screen")); };
 /* lift map, placed from the resorts' trail maps. lifts: [name in the feed, label, top x, y, bottom x, y, label x, y, side]
@@ -184,12 +205,14 @@ function readings(m, s, sh) {
 }
 function liftMap(m, s, sh, lifts) {
   const say = (x, y, t, o = "") => `<text x="${x}" y="${y}" ${o}>${t}</text>`;
-  const mut = 'font-weight="400" fill="#93A7B3"', state = (re) => { const st = lifts.find((l) => re.test(l.name || ""))?.status || ""; return { on: /^open/i.test(st), word: /^open/i.test(st) ? "" : /hold/i.test(st) ? "on hold" : st.toLowerCase() }; };
+  const mut = 'font-weight="400" fill="#93A7B3"', state = (re) => liftDay(s, lifts.find((l) => re.test(l.name || "")));
+  /* open: solid. due today: blue dashes. on hold: orange dashes. closed: grey dashes. not running today: a faint line with no ends */
+  const LOOK = { open: ["#8FD6F2", 4, "", "#EAF2F5"], due: ["#8FD6F2", 2.5, "9 8", "#EAF2F5", "#8FD6F2"], hold: ["#FFB27A", 2.5, "9 8", "#EAF2F5", "#FFB27A"], closed: ["#7A8F9B", 2.5, "3 8", "#93A7B3"], off: ["#465965", 2, "", "#93A7B3"] };
   const lines = sh.lifts.map(([re, label, x1, y1, x2, y2, lx, ly, side]) => {
-    const { on, word } = state(re), c = on ? "#8FD6F2" : "#7A8F9B";
-    const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="${on ? c : "#0A1014"}" stroke="${c}" stroke-width="2"/>`;
-    return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${on ? 4 : 2.5}" stroke-linecap="round"${on ? "" : ' stroke-dasharray="3 8"'}/>${dot(x1, y1)}${dot(x2, y2)}`
-      + (lx == null ? "" : `<g text-anchor="${side}" fill="${on ? "#EAF2F5" : "#93A7B3"}">${say(lx, ly, label)}${word ? say(lx, ly + 18, esc(word), 'font-weight="400"') : ""}</g>`);
+    const { is, word } = state(re), [c, w, dash, ink, tone] = LOOK[is];
+    const dot = (x, y) => is === "off" ? "" : `<circle cx="${x}" cy="${y}" r="5" fill="${is === "open" ? c : "#0A1014"}" stroke="${c}" stroke-width="2"/>`;
+    return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/>${dot(x1, y1)}${dot(x2, y2)}`
+      + (lx == null ? "" : `<g text-anchor="${side}" fill="${ink}">${say(lx, ly, label)}${is !== "open" && word ? say(lx, ly + 18, esc(word), `font-weight="400"${tone ? ` fill="${tone}"` : ""}`) : ""}</g>`);
   }).join("");
   const got = readings(m, s, sh), at = got.map((v) => v.at || "").sort().pop();
   const spots = got.map((v) => {
@@ -197,7 +220,7 @@ function liftMap(m, s, sh, lifts) {
     const wind = v.wind != null ? `<path transform="translate(${side + 7} ${y + 16}) rotate(${Math.round(v.dir || 0) + sh.turn})" d="M0 8V-7M-5 -2L0 -8L5 -2" fill="none" stroke="#8FD6F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${say(side + 20, y + 21, `${r(v.wind)} ${compass(v.dir)}`)}${say(side, y + 40, `Gusts ${r(v.gust)}`, mut)}`
       : v.depth != null ? say(side, y + 21, inch(v.depth)) + say(side, y + 40, "deep", mut) : "";
     return `${v.dot ? `<circle cx="${v.dot[0]}" cy="${v.dot[1]}" r="5" fill="#EAF2F5"/>` : ""}${v.to && some ? `<path d="M${v.to[0]} ${v.to[1]}L${v.to[2]} ${v.to[3]}" stroke="#5C707C"/>` : ""}`
-      + (v.to && !some ? "" : `<g fill="#EAF2F5">${say(x, y, `${esc(v.name)} <tspan ${mut}>${l ? esc(l.word) : v.ft ? v.ft.toLocaleString() + " ft" : ""}</tspan>`)}${some || !v.lift ? say(x - 2, y + 38, v.t != null ? r(v.t) + "°" : some ? "" : "–", 'font-size="38" font-weight="300"') + wind : ""}</g>`);
+      + (v.to && !some ? "" : `<g fill="#EAF2F5">${say(x, y, `${esc(v.name)} <tspan ${mut}>${v.ft ? v.ft.toLocaleString() + " ft" : ""}</tspan>`)}${l && l.is !== "open" ? say(x, some ? y + 60 : y + 18, esc(l.word), LOOK[l.is][4] ? `font-weight="400" fill="${LOOK[l.is][4]}"` : mut) : ""}${some || !v.lift ? say(x - 2, y + 38, v.t != null ? r(v.t) + "°" : some ? "" : "–", 'font-size="38" font-weight="300"') + wind : ""}</g>`);
   }).join("");
   const note = got.some((v) => v.t != null) ? `<g text-anchor="end">${say(702, 396, !at ? "From the forecast" : got.some((v) => v.t != null && !v.at) ? hour(at) + " readings and forecast" : "Measured at " + hour(at), mut)}${say(702, 414, "Wind in mph at lift tops", mut)}</g>` : "";
   return `<svg role="img" aria-label="Lift map with temperature and wind" width="704" height="424" viewBox="0 0 704 424" style="display:block;margin-top:6px"><g font-family="Geist,sans-serif" font-size="16" font-weight="500"><path d="${sh.ridge}" fill="#15232C"/><path d="${sh.face}" fill="#1D313D"/>${lines}${spots}${S.mtn === "willamette" ? "" : note}</g></svg>`;
@@ -206,8 +229,8 @@ function drawSki() {
   const m = CONFIG.mountains[S.mtn], s = S.ski[S.mtn] || {}, sh = SHAPE[S.mtn], rep = s.rep?.snow_report, notes = [];
   $("skname").textContent = m.name;
   $("skseg").innerHTML = Object.entries(CONFIG.mountains).map(([k, x]) => `<button type="button" data-mtn="${k}" aria-pressed="${k === S.mtn}">${esc(x.name)}</button>`).join("");
-  const lifts = (s.rep?.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || "")));
-  if (lifts.length) { const o = lifts.filter((l) => /^open/i.test(l.status || "")).length; notes.push(o ? `${o} of ${lifts.length} lifts open` : "Lifts closed"); }
+  const lifts = realLifts(s.rep?.lifts);
+  if (lifts.length) notes.push(liftLine(s));
   const tr = s.rep?.trails; if (tr?.winter_total && tr.winter_open != null) notes.push(`${tr.winter_open} of ${tr.winter_total} runs open`);
   if (s.wx) { const w = s.wx[0], i = Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(local().slice(0, 13)))), v = w.hourly.freezing_level_height[i]; if (v != null) { const fl = /ft/.test(w.hourly_units?.freezing_level_height || "") ? v : v * 3.28084; notes.push(`Freezing level ${Math.max(0, Math.round(fl / 100) * 100).toLocaleString()} ft`); } }
   $("sknote").textContent = camView === "all" ? `Photos update every ${CONFIG.photoMinutes} minutes. Tap one to see it bigger.` : notes.join(" · ");
@@ -334,11 +357,11 @@ function drawCal() { safe(drawToday); safe(drawCalendar); }
 /* Mt. Bachelor at a glance, in the calendar's spot on Home (homePanel in config.js) */
 function drawSnap() {
   const m = CONFIG.mountains.bachelor, s = S.ski.bachelor || {}, rep = s.rep?.snow_report, c = rep?.computed || {}, d = s.wx?.[0]?.daily;
-  const lifts = (s.rep?.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || ""))), o = lifts.filter((l) => /^open/i.test(l.status || "")).length;
+  const lifts = liftLine(s);
   const temps = m.elev.map(([n], i) => { const x = s.wx?.[i]?.current; return `<div>${esc(n)}<b>${x ? r(x.temperature_2m) + "°" : "–"}</b>${x ? `${compass(x.wind_direction_10m)} ${r(x.wind_speed_10m)}, gusts ${r(x.wind_gusts_10m)}` : "Loading"}</div>`; });
   const snow = [["Snow, 24 hours", c["24_hour"]], ["Snow, 7 days", c["7_day"]], ["Base depth", rep?.base_depth]].map(([a, b]) => `<div>${a}<b>${inch(b)}</b></div>`);
   const i0 = d ? Math.max(0, d.time.indexOf(today())) : 0, next = d ? d.time.slice(i0, i0 + 4).map((t, i) => { const v = d.snowfall_sum[i0 + i] || 0; return `<div>${i ? dfmt(t, { weekday: "short" }) : "Today"} <strong class="${v >= .05 ? "ice" : ""}">${inch(v)}</strong></div>`; }).join("") : "";
-  $("today").innerHTML = `<button type="button" class="snap" data-go="3" aria-label="Open the ski page"><span class="snaph"><b>Mt. Bachelor</b>${lifts.length ? `<span>${o ? `${o} of ${lifts.length} lifts open` : "Lifts closed"}</span>` : ""}</span><div class="snapg">${temps.join("")}</div><div class="snapg">${snow.join("")}</div>${next ? `<div class="snapn"><span>Snow forecast at the summit</span>${next}</div>` : ""}</button>`;
+  $("today").innerHTML = `<button type="button" class="snap" data-go="3" aria-label="Open the ski page"><span class="snaph"><b>Mt. Bachelor</b>${lifts ? `<span>${lifts}</span>` : ""}</span><div class="snapg">${temps.join("")}</div><div class="snapg">${snow.join("")}</div>${next ? `<div class="snapn"><span>Snow forecast at the summit</span>${next}</div>` : ""}</button>`;
 }
 function drawToday() {
   if (CONFIG.homePanel === "bachelor") { drawSnap(); return; }
@@ -495,9 +518,9 @@ function drawMore() {
     week = `<h2 class="sh">Next 7 days at the summit</h2>${table(["", ...d.time.map((t) => (t === today() ? "Today" : dfmt(t, { weekday: "short" })))], [["High", ...d.time.map((t, i) => deg(d.temperature_2m_max?.[i]))], ["Low", ...d.time.map((t, i) => deg(d.temperature_2m_min?.[i]))], ["New snow", ...d.snowfall_sum.map((v) => (v >= .05 ? `<span class="ice">${inch(v)}</span>` : inch(v)))], ["Top gust, mph", ...d.time.map((t, i) => r(d.wind_gusts_10m_max?.[i]))], ["Freezing level, ft", ...fz]])}`;
   }
   const tot = [["Overnight", rep.snow_report?.overnight], ["24 hours", c["24_hour"]], ["48 hours", c["48_hour"]], ["72 hours", c["72_hour"]], ["7 days", c["7_day"]], ["30 days", c["30_day"]], ["Base depth", rep.snow_report?.base_depth]].filter((x) => x[1] != null);
-  const lifts = (rep.lifts || []).filter((l) => l.season !== "summer" && !/carpet/i.test((l.type || "") + (l.name || ""))), open = (l) => /^open/i.test(l.status || ""), tr = rep.trails || {};
+  const lifts = realLifts(rep.lifts), open = (l) => /^open/i.test(l.status || ""), tr = rep.trails || {};
   const secs = (tr.sections || []).map((x) => { const n = (x.meta || "").match(/(\d+)\s*\/\s*(\d+)/); return n ? `${esc(x.name)} ${n[1]} of ${n[2]}` : ""; }).filter(Boolean);
-  $("skmore").innerHTML = `<section>${now}${week}</section><section><h2 class="sh">New snow</h2><div class="tot4">${tot.map(([a, b]) => `<div>${a}<b>${inch(b)}</b></div>`).join("")}</div><h2 class="sh">Lifts<span style="font-weight:400"> · ${lifts.filter(open).length} of ${lifts.length} open</span></h2><div class="lifts">${lifts.map((l) => `<div class="${open(l) ? "op" : ""}"><i></i><span class="ell">${esc(l.name)}</span><small>${esc(l.status ? l.status[0].toUpperCase() + l.status.slice(1) : "–")}</small></div>`).join("")}</div>${tr.winter_total ? `<h2 class="sh">Trails</h2><p class="mn" style="margin-top:4px"><b>${tr.winter_open ?? "–"}</b> of ${tr.winter_total} open${tr.groomed != null ? `, <b>${tr.groomed}</b> groomed` : ""}${secs.length ? "<br>" + secs.join("<br>") : ""}</p>` : ""}</section>`;
+  $("skmore").innerHTML = `<section>${now}${week}</section><section><h2 class="sh">New snow</h2><div class="tot4">${tot.map(([a, b]) => `<div>${a}<b>${inch(b)}</b></div>`).join("")}</div><h2 class="sh">Lifts<span style="font-weight:400"> · ${lifts.filter(open).length} of ${lifts.length} open</span></h2><div class="lifts">${lifts.map((l) => `<div class="${open(l) ? "op" : ""}"><i></i><span class="ell">${esc(l.name)}</span><small>${esc(((w) => (w ? w[0].toUpperCase() + w.slice(1) : "–"))(liftDay(s, l).word))}</small></div>`).join("")}</div>${tr.winter_total ? `<h2 class="sh">Trails</h2><p class="mn" style="margin-top:4px"><b>${tr.winter_open ?? "–"}</b> of ${tr.winter_total} open${tr.groomed != null ? `, <b>${tr.groomed}</b> groomed` : ""}${secs.length ? "<br>" + secs.join("<br>") : ""}</p>` : ""}</section>`;
 }
 
 /* ---------- all webcams (Ski page): photos of every camera, tap one to watch it ---------- */
