@@ -4,7 +4,7 @@
 #mogul>div,#mogul .mg{width:100%;height:100%}
 #mbub{position:absolute;padding:14px 22px;border-radius:24px 24px 24px 6px;background:var(--ink);color:var(--bg);font-size:27px;line-height:1.28;text-align:left;transform-origin:0 100%;animation:scPop .28s ease-out;overflow-wrap:anywhere}
 #mbub.sm{padding:10px 18px;font-size:21px}
-#mtimer{position:absolute;right:44px;top:740px;height:48px;padding:0 22px;border-radius:24px;background:var(--surf);font-size:20px;font-weight:500}#mtimer b{font-weight:500;color:var(--ice);margin-left:10px}
+#mtimer{position:absolute;right:104px;top:740px;height:48px;padding:0 22px;border-radius:24px;background:var(--surf);font-size:20px;font-weight:500}#mtimer b{font-weight:500;color:var(--ice);margin-left:10px}
 
 /* what he leaves behind */
 .it{position:absolute;bottom:4px;pointer-events:none;transition:opacity 2s;transform-origin:50% 100%}.it svg{display:block;overflow:visible;width:100%;height:auto}.it.gone{opacity:0!important}

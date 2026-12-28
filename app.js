@@ -237,7 +237,7 @@ class Camera {
   label() { const c = this.cam; this.cap.textContent = c.name; this.sub.textContent = (this.playing ? "Live" : this.photoAt ? "Photo from " + clock(this.photoAt) : CONFIG.mountains[this.mtn].name) + (this.playing || !this.photoAt ? " · " + c.where : ""); }
   /* play only the camera someone can see */
   sync() {
-    const c = this.cam, want = S.live && !this.paused && c.yt && S.screen === this.screen && !document.hidden && !(this.bad[c.yt] > Date.now()) && (this.fr || !Camera.held) && location.protocol !== "file:";
+    const c = this.cam, want = S.live && !this.paused && c.yt && S.screen === this.screen && !document.hidden && !S.dark && !(this.bad[c.yt] > Date.now()) && (this.fr || !Camera.held) && location.protocol !== "file:";
     if (want && !this.fr) this.start(c.yt); else if (!want && this.fr) this.stop(); this.label();
   }
   start(id) {

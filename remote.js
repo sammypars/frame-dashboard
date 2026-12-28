@@ -38,7 +38,7 @@ function takeChoices(c) {
   drawWeather(); safe(drawToday); cams.forEach((x) => x.sync()); wake();
 }
 function showPage(p) {
-  $("set").hidden = true; $("pair").hidden = true; wake();
+  $("set").hidden = true; $("pair").hidden = true; wake(); Night.touch();
   if (p === "cams") { if (!shown(3)) return; go(3); showCams("one", 0); return; }
   const i = SCREENS.indexOf(p); if (!shown(i)) return;
   if (camView) showCams(""); go(i);

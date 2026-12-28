@@ -42,7 +42,7 @@ const Mogul = (() => {
   let timer, blinks, chores;
   const pick = (a) => a[Math.floor(Math.random() * a.length)], isOn = () => CONFIG.mogul && store.get("mogul", true);
   const late = () => { const h = +local().slice(11, 13); return h >= CONFIG.mogulSleeps[0] || h < CONFIG.mogulSleeps[1]; };
-  const alive = () => isOn() && !document.hidden, seen = () => alive() && !M.scene;
+  const alive = () => isOn() && !document.hidden && !S.dark, seen = () => alive() && !M.scene;
 
   /* what the weather calls for */
   function prop() {
@@ -229,11 +229,11 @@ const Timer = {
     this.every = setInterval(f, 1000); f();
   },
   ring() {
-    clearInterval(this.every); $("mtimer").hidden = true; this.ringing = true; vClose(); Mogul.leave(); wake();
+    clearInterval(this.every); $("mtimer").hidden = true; this.ringing = true; vClose(); Mogul.leave(); wake(); Night.look();
     Mogul.show("timer", SCENES.timer("", { question: "" })); Mogul.sync(); let n = 0;
     const go = () => { if (n++ === 15) { this.stop(); return; } chime(); }; go(); this.every = setInterval(go, 4000); /* a minute, then it gives up */
   },
-  stop() { clearInterval(this.every); const was = this.ringing; this.ringing = false; this.t = null; store.set("timer", null); $("mtimer").hidden = true; bell.pause(); if (was) Mogul.leave(); }
+  stop() { clearInterval(this.every); const was = this.ringing; this.ringing = false; this.t = null; store.set("timer", null); $("mtimer").hidden = true; bell.pause(); if (was) { Mogul.leave(); Night.look(); } }
 };
 const bell = new Audio();
 function chime() { bell.src = bell.src || tones([784, 988, 1319]); bell.volume = Math.max(.2, (CONFIG.volume / 100) ** 2); bell.currentTime = 0; bell.play().catch((e) => console.warn("timer: " + e.message)); }

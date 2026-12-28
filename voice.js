@@ -23,8 +23,10 @@ function vTake(m) {
   if (m.type === "training") { takeTraining(m.data); return; }
   if (m.type === "sample") { if (!vOpen()) { vQuiet(); VO.sound = "sample"; VO.fx = m.fx; } return; } /* never talks over an answer */
   if (m.timer !== undefined && m.type === "answer") safe(() => Timer.set(m.timer)); /* even if the answer was closed early */
+  if (m.screen && m.type === "answer") safe(() => Night.ask(m.screen));
   if (m.id === VO.closed) return;
   if (m.id !== VO.id) vQuiet();
+  if (/^(thinking|answer|error)$/.test(m.type)) Night.talk(true);
   VO.id = m.id; if (m.type === "thinking" && m.question) store.set("asks", [...store.get("asks", []), Date.now()].slice(-20)); /* for his mood */
   if (m.type === "thinking" || m.type === "answer") Camera.hold(true);
   if (m.type === "thinking") { if (vMogul(() => Mogul.think(m.mood || ""), 90)) return; vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90); }
@@ -48,7 +50,7 @@ function vShow(head, question, text, seconds) {
 }
 function vHideIn(s) { clearTimeout(VO.hide); VO.hide = setTimeout(vClose, s * 1000); }
 function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; VO.line = []; VO.on = VO.more = false; VO.feed = null; VO.turn = (VO.turn || 0) + 1; }
-function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; Mogul.close(); Camera.hold(false); }
+function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; Mogul.close(); Camera.hold(false); Night.talk(false); }
 
 /* An answer can come as two pieces of sound: the first sentence, then the rest. They play one after the other. */
 function vPlay(buf) {

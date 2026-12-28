@@ -54,6 +54,13 @@ const CONFIG = {
   weatherMinutes: 15,
   calendarMinutes: 5,
   homeAfterMinutes: 5,  // goes back to Home when nobody has touched it
+  night: {              // times are 24-hour. The screen fades from dim to off, and comes back at on
+    dim: "20:00", off: "21:00", on: "07:00",
+    lowest: .15,        // how bright it is just before it goes off, 0 to 1
+    tapped: .5,         // how bright it is when something wakes it at night
+    tapMinutes: 10,     // a tap at night keeps it on this long
+    sleepTapMinutes: 20 // the same, after the moon button turned it off. In the daytime it just stays on
+  },
   remoteSeconds: 10,    // how often the frame checks for changes and messages from the phone
   volume: 80,           // how loud Claude talks, 0 to 100. The sliders on the frame and phone win over this
   answerSeconds: 3,     // how long an answer stays up after Claude finishes talking
@@ -61,7 +68,7 @@ const CONFIG = {
   season: "auto",       // what he's made of and wears: auto follows the date, or "winter", "spring", "summer", "fall"
   mogulLook: "snowcat", // or "bump", the first one: a small snow bump in a beanie
   mogulRests: 10,       // about how many seconds he rests between things to do
-  mogulSleeps: [22, 7], // asleep from 10 PM to 7 AM
+  mogulSleeps: [21, 7], // asleep from 9 PM to 7 AM, like the screen
   mogulBreaks: 30,      // at least this many minutes between bathroom breaks. 0 = never
   snowflakes: 8,        // how many fall while snow or leaves come down on the pages. Fewer is easier on the frame, 0 = none
   flakes: 10,           // snowflakes or raindrops in the animations. Fewer is easier on the frame
