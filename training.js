@@ -1,0 +1,29 @@
+"use strict";
+/* The Training page: your own workouts, practices and meters from Threshold.
+   T = { days: [{ d, off, items: [{ slot: "AM", text, more, own, done }], practice: { s, e, where } }], meters: { day: meters }, best: [{ distance, seconds }] }
+   d is a day, s and e are local times, more is the coach's extra lines, own = on your own. */
+const T = { data: store.get("training", null) };
+const race = (s, tenths) => { const m = Math.floor(s / 60), x = s - m * 60; return `${m}:${(tenths ? x.toFixed(1) : String(Math.round(x))).padStart(tenths ? 4 : 2, "0")}`; };
+/* "2k+18-20" means that many seconds slower than your 2k split */
+function paceOf(text, best) {
+  const m = /2k\s*\+\s*(\d+)(?:\s*-\s*(\d+))?/i.exec(text), b = best.find((x) => x.distance === 2000); if (!m || !b) return "";
+  const at = (n) => race(b.seconds / 4 + +n, true); return m[2] ? `${at(m[1])} to ${at(m[2])}` : at(m[1]);
+}
+function drawTraining() {
+  const x = T.data; if (!x) { $("training").innerHTML = `<div class="empty">Loading training from Threshold</div>`; return; }
+  const tod = today(), best = x.best || [], day = x.days.find((y) => y.d === tod), next = x.days.filter((y) => y.d > tod).slice(0, 5);
+  const card = (i) => {
+    const pace = paceOf(i.text + " " + (i.more || ""), best), p = i.own ? null : day.practice;
+    return `<div class="tcard${i.done ? " done" : ""}"><div class="tslot"><b>${i.slot}</b><span>${i.done ? "Done" : i.own ? "On your own" : "Practice"}</span></div><div><div class="ttext">${esc(i.text)}</div>${i.more ? `<div class="tmore">${esc(i.more)}</div>` : ""}<div class="tfoot">${p ? `<span>${clock(p.s, false)} to ${clock(p.e)}${p.where ? `, ${esc(p.where)}` : ""}</span>` : ""}${pace ? `<span class="ice">Your split: ${pace}</span>` : ""}</div></div></div>`;
+  };
+  const cards = day && !day.off && day.items.length ? day.items.map(card).join("") : `<div class="tcard rest"><div><div class="ttext">${esc(day?.off || "Nothing planned today")}</div></div></div>`;
+  const seven = [...Array(7)].map((_, i) => { const d = addDays(tod, i - 6); return { d, m: x.meters[d] || 0 }; }), max = Math.max(1, ...seven.map((y) => y.m)), sum = seven.reduce((a, y) => a + y.m, 0);
+  const bars = seven.map((y) => `<div><b>${y.m ? (y.m / 1000).toFixed(1) : ""}</b><i style="height:${y.m ? Math.max(6, Math.round(y.m / max * 96)) : 3}px;${y.m ? "" : "background:var(--line)"}"></i>${y.d === tod ? "Today" : dfmt(y.d, { weekday: "short" })}</div>`).join("");
+  const name = (m) => (m === 2000 ? "2k" : m === 5000 ? "5k" : m === 6000 ? "6k" : m + "m");
+  const short = (y) => (y.off ? `<p class="mut">${esc(y.off)}</p>` : y.items.length ? y.items.map((i) => `<p><em>${i.slot}</em> ${esc(i.text)}</p>`).join("") : `<p class="mut">Nothing planned</p>`);
+  $("training").innerHTML = `<div class="row"><h1 class="title">${dfmt(tod, { weekday: "long", month: "long", day: "numeric" })}</h1><span class="mut" style="font-size:18px">From Threshold</span></div>
+<div class="tgrid"><section class="tcards">${cards}</section>
+<section><h2 class="sh" style="margin-top:0">Last 7 days</h2><div class="tsum">${(sum / 1000).toFixed(1)}<span>km</span></div><div class="bars tbars">${bars}</div>
+<div class="tbest">${best.map((b) => `<div>Best ${name(b.distance)}<b>${race(b.seconds, true)}</b></div>`).join("")}</div></section></div>
+<div class="tnext">${next.map((y) => `<div><h2>${dfmt(y.d, { weekday: "short" })}${y.practice && !y.off ? `<span>${clock(y.practice.s)}</span>` : ""}</h2>${short(y)}</div>`).join("")}</div>`;
+}

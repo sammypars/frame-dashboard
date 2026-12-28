@@ -18,7 +18,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-of
 h1,h2,p{margin:0;font-weight:inherit}
 [hidden]{display:none!important}
 #stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:clip;background:var(--bg)}
-#pager{display:flex;width:5120px;height:728px;transition:transform .28s ease-out;touch-action:pan-y}
+#pager{display:flex;width:6400px;height:728px;transition:transform .28s ease-out;touch-action:pan-y}
 .screen{width:1280px;height:728px;flex:none;padding:30px 44px 0;overflow:clip}
 nav{height:72px;display:flex;justify-content:center;align-items:center;gap:12px;position:relative}
 nav button{height:48px;padding:0 24px;border-radius:24px;font-size:18px;color:var(--mut)}
@@ -129,6 +129,21 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 #camone .cam{width:978px;height:550px}
 /* small player, stretched: keeps YouTube on a stream size the frame can handle */
 #camone .cam iframe{left:0;width:854px;height:480px;transform:scale(1.1458);transform-origin:0 0}
+/* training */
+.tgrid{display:grid;grid-template-columns:704px 440px;justify-content:space-between;margin-top:20px;height:392px}
+.tcards{display:flex;flex-direction:column;gap:14px}
+.tcard{flex:1;display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center;padding:18px 28px 18px 26px;border-radius:28px;background:#111B22;overflow:hidden}.tcard.rest{grid-template-columns:1fr}
+.tcard.done{opacity:.55}
+.tslot b{display:block;font-size:44px;line-height:50px;font-weight:300}.tslot span{font-size:17px;line-height:22px;color:var(--mut)}
+.ttext{font-size:27px;line-height:34px;font-weight:500}.tmore{white-space:pre-line;margin-top:4px;font-size:19px;line-height:25px;color:var(--mut)}
+.tfoot{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:8px;font-size:19px;line-height:26px}
+.tsum{font-size:76px;line-height:84px;font-weight:300;letter-spacing:-3px}.tsum span{margin-left:10px;font-size:26px;letter-spacing:0;color:var(--mut)}
+.tbars{height:164px}.tbars i{width:40px}
+.tbest{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px;margin-top:22px}
+.tbest>div{border-top:1px solid var(--line);padding-top:9px;font-size:17px;line-height:22px;color:var(--mut)}.tbest b{display:block;font-size:34px;line-height:42px;font-weight:300;color:var(--ink)}
+.tnext{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 20px;margin-top:22px}
+.tnext>div{border-top:1px solid var(--line);padding-top:10px;min-width:0}.tnext h2{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;line-height:26px;font-weight:500}.tnext h2 span{font-size:16px;font-weight:400;color:var(--ice)}
+.tnext p{margin-top:6px;font-size:16px;line-height:21px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.tnext em{font-style:normal;color:var(--mut)}
 /* settings */
 #set{position:absolute;inset:0;background:rgba(4,8,11,.86);display:grid;place-items:center}
 #set form{width:720px;padding:36px 40px;border-radius:28px;background:#111A20;display:flex;flex-direction:column;gap:18px;font-size:18px;line-height:26px}
@@ -183,6 +198,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <div id="camall" hidden></div>
 <div id="camone" hidden></div>
 </div>
+<div class="screen" id="training" aria-label="Training"></div>
 </main>
 <nav aria-label="Screens"></nav>
 <div class="vol" id="vol" hidden><button type="button" aria-label="Volume"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><input type="range" min="0" max="100" step="1" aria-label="Volume"></div>
@@ -203,6 +219,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 </div>
 <script src="config.js?v=33"></script>
 <script src="app.js?v=33"></script>
+<script src="training.js?v=33"></script>
 <script src="remote.js?v=33"></script>
 <script src="scenes.js?v=33"></script>
 <script src="ledges.js?v=33"></script>

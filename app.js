@@ -391,8 +391,8 @@ function month(first, tod) {
 }
 
 /* ---------- moving around ---------- */
-const SCREENS = ["home", "weather", "calendar", "ski"];
-document.querySelector("nav").innerHTML = ["Home", "Weather", "Calendar", "Ski"].map((n, i) => `<button type="button" data-go="${i}">${n}</button>`).join("") + '<span id="stale"></span>';
+const SCREENS = ["home", "weather", "calendar", "ski", "training"];
+document.querySelector("nav").innerHTML = ["Home", "Weather", "Calendar", "Ski", "Training"].map((n, i) => `<button type="button" data-go="${i}">${n}</button>`).join("") + '<span id="stale"></span>';
 const shown = (i) => i >= 0 && i < SCREENS.length && !HIDE.has(SCREENS[i]);
 function drawNav() { document.querySelectorAll("nav button").forEach((b, n) => { b.hidden = !shown(n); }); }
 drawNav();
@@ -400,8 +400,8 @@ drawNav();
 function step(d) { let i = S.screen + d; while (i > 0 && i < SCREENS.length && !shown(i)) i += d; if (shown(i)) go(i); }
 function go(i) {
   if (!shown(i)) return;
-  if (camView && Math.max(0, Math.min(3, i)) !== 3) showCams("");
-  S.screen = Math.max(0, Math.min(3, i)); $("pager").style.transform = `translateX(${-1280 * S.screen}px)`;
+  if (camView && i !== 3) showCams("");
+  S.screen = i; $("pager").style.transform = `translateX(${-1280 * S.screen}px)`;
   SCREENS.forEach((id, n) => { $(id).inert = n !== S.screen; }); document.querySelectorAll("nav button").forEach((b, n) => (n === S.screen ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   cams.forEach((c) => c.sync()); dispatchEvent(new Event("screen"));
 }
