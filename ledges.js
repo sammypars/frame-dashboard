@@ -19,11 +19,11 @@ const Ledges = (() => {
     const walk = document.createTreeWalker(page, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (e) => (e.nodeType === 1 && (e.hidden || /^(svg|video|iframe|img)$/i.test(e.tagName)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     for (let e; (e = walk.nextNode()) && out.length < 160;) {
       if (e.nodeType === 1) {
-        const b = pos(e.getBoundingClientRect()); if (b.w < 56 || b.h < 26 || b.w > 1200 || b.h > 330 || !inside(b)) continue;
+        const b = pos(e.getBoundingClientRect()); if (b.w < 56 || b.h < 20 || b.w > 1200 || b.h > 330 || !inside(b)) continue;
         const s = shows(e); if (!s || tops.some((t) => Math.abs(t.y - b.y) < 8 && b.x >= t.x - 2 && b.x + b.w <= t.x + t.w + 2)) continue;
         tops.push(b); const r = Math.min(parseFloat(s.borderTopLeftRadius) || 0, b.h / 2); out.push(cap(b.x + r * .5, b.y, b.w - r, level * Math.min(b.h < 40 ? 5 : 11, 4 + b.w / 40), r * .16)); continue;
       }
-      if (!/^[\d\s:°"%.–-]*\d[\d\s:°"%.–-]*$/.test(e.data)) continue; /* numbers only: on words it is hard to read */ const s = getComputedStyle(e.parentElement), size = parseFloat(s.fontSize); if (size < 19 || s.visibility !== "visible") continue;
+      if (!/^[\d\s:°"%.–-]*\d[\d\s:°"%.–-]*$/.test(e.data)) continue; /* numbers only: on words it is hard to read */ const s = getComputedStyle(e.parentElement), size = parseFloat(s.fontSize); if (size < 28 || s.visibility !== "visible") continue;
       pen.font = `${s.fontWeight} ${size}px ${s.fontFamily}`; const g = document.createRange(), h = level * Math.min(15, 2.5 + size * .075);
       for (let k = 0; k < e.data.length; k++) {
         const c = e.data[k]; if (/[\s.,:·°"'-]/.test(c)) continue; g.setStart(e, k); g.setEnd(e, k + 1);
