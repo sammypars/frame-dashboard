@@ -25,7 +25,7 @@ function vTake(m) {
   if (m.id === VO.closed) return;
   if (m.id !== VO.id) vQuiet();
   VO.id = m.id; if (m.type === "thinking" && m.question) store.set("asks", [...store.get("asks", []), Date.now()].slice(-20)); /* for his mood */
-  if (m.type === "thinking") { if (vMogul(() => Mogul.think(m.question, m.mood || ""), 90)) return; vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90); }
+  if (m.type === "thinking") { if (vMogul(() => Mogul.think(m.mood || ""), 90)) return; vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90); }
   else if (m.type === "answer") { VO.last = m; if (vMogul(() => Mogul.answer(m), 60)) return; vShow("Mogul", m.question, m.text, 60); }
   else if (m.type === "error") { if (vMogul(() => Mogul.answer(m), 12)) return; vShow("Sorry", "", m.text, 12); }
   else if (m.type === "sound") { VO.sound = true; VO.fx = m.fx; VO.more = !!m.more; }
@@ -37,7 +37,7 @@ const vOpen = () => !$("ans").hidden || Mogul.open;
 function vMogul(fn, seconds) { let ok = false; try { ok = fn(); } catch (e) { console.error(e); Mogul.leave(); } if (ok) { $("ans").hidden = true; wake(); vHideIn(seconds); } return ok; }
 function vShow(head, question, text, seconds) {
   $("ans").hidden = false; $("ans").classList.toggle("busy", !text);
-  $("answho").textContent = head; $("ansq").textContent = question || "";
+  $("answho").textContent = head; /* the question itself stays off the screen */
   const n = [...text].length, size = n < 60 ? 76 : n < 140 ? 60 : n < 260 ? 48 : n < 420 ? 38 : 30;
   $("anstext").style.cssText = `font-size:${size}px;line-height:1.25`; $("anstext").textContent = text;
   $("anstext").parentElement.scrollTop = 0; $("ansplay").hidden = true; wake(); vHideIn(seconds);

@@ -11,12 +11,13 @@
 .it.grow{animation:mgGrow 3s ease-out}.it.heap{animation:mgGrow .5s ease-out}.it.burst{animation:mgBurst .9s ease-out}.it.print{animation:scFade .5s}
 .it.man .s1,.it.man .s2,.it.man .s3{opacity:0;transition:opacity .25s,transform .25s;transform:translateY(-14px)}.it.man.s1 .s1,.it.man.s2 .s2,.it.man.s3 .s3{opacity:1;transform:none}
 #mbank .bank{position:absolute;bottom:0;height:40px;pointer-events:none;transform:scaleY(0);transform-origin:50% 100%}#mbank svg{display:block}
+.ledge{position:absolute;top:0;width:1280px;height:728px;overflow:hidden;pointer-events:none;z-index:1}.ledge svg{display:block}
 #mfall i{position:absolute;top:0;border-radius:50%;opacity:.75;pointer-events:none;will-change:transform;animation:scFall linear infinite backwards}
 @keyframes mgGrow{from{transform:scale(.6,0)}}
 @keyframes mgBurst{0%{transform:none}30%{transform:scale(1.5,1.5) translateY(-16px)}100%{transform:scale(1.35,.6)}}
 /* the answer's bubble. mogul.js moves it along with him */
 #mans{position:absolute;left:0;top:0;z-index:1;max-width:520px;padding:14px 22px;border-radius:24px 24px 24px 6px;background:var(--ink);color:var(--bg);font-size:27px;line-height:1.28;text-align:left;overflow-wrap:anywhere}#mans.flip{border-radius:24px 24px 6px 24px}
-#mans.long{font-size:22px}#mans.q{background:var(--surf);color:var(--ink);font-size:23px}
+#mans.long{font-size:22px}
 .mess.pee{animation:mgPuddle 3.4s ease-out}.mess.poop{animation:mgPlop .5s ease-out}.mess .steam{opacity:0;animation:mgSteam 2s ease-in-out 8}
 @keyframes mgPuddle{from{transform:scale(0)}}
 @keyframes mgPlop{from{transform:translateY(-22px) scale(.5)}60%{transform:scale(1.2,.75)}}
@@ -32,6 +33,17 @@
 .mg.dance svg{animation:mgGroove .9s ease-in-out infinite}.mg.dance .aL{animation:mgJackL .45s ease-in-out infinite alternate}.mg.dance .aR{animation:mgJackR .45s ease-in-out -.45s infinite alternate}.mg.dance .lR{animation:mgLeg .9s ease-in-out infinite}
 .mg.angel svg{transform:translateY(16px) scale(1.08,.72);transform-origin:50% 100%}.mg.angel .aL{animation:mgJackL .6s ease-in-out infinite alternate}.mg.angel .aR{animation:mgJackR .6s ease-in-out infinite alternate}.mg.angel .lL{animation:mgSideL .6s ease-in-out infinite alternate}.mg.angel .lR{animation:mgSideR .6s ease-in-out infinite alternate}
 .mg.ride .bd{transform:rotate(9deg)}.mg.ride .aL{transform:rotate(40deg)}.mg.ride .aR{transform:rotate(-40deg)}.mg.ride .lL,.mg.ride .lR{transform:translateY(-3px)}.mg.p-board .aL{transform:rotate(80deg)}.mg.p-board .aR{transform:rotate(-80deg)}
+/* skiing: he leans into each turn, tucks when it's straight, and throws snow when he stops */
+.mg .spray,.mg .chair{display:none}.mg.carve .spray,.mg.stop .spray,.mg.lift .chair{display:inline}.mg.carve svg,.mg.tuck svg,.mg.stop svg{transform-origin:50% 100%;transition:transform .22s ease-out}
+.mg.carve svg{transform:rotate(24deg)}.mg.carve .bd,.mg.tuck .bd{transform:rotate(10deg) scale(1.05,.86)}.mg.carve .fc,.mg.tuck .fc{transform:translateX(7px)}.mg.carve .aL{transform:translateY(12px) rotate(58deg)}.mg.carve .aR{transform:translateY(12px) rotate(-72deg)}.mg.carve .pl,.mg.carve .pr,.mg.tuck .pl,.mg.tuck .pr{display:none}
+.mg.tuck svg{transform:rotate(16deg)}.mg.tuck .aL{transform:translate(40px,2px) rotate(-60deg)}.mg.tuck .aR{transform:translateY(8px) rotate(-62deg)}
+.mg.stop svg{transform:rotate(-20deg)}.mg.stop .aL{transform:rotate(80deg)}.mg.stop .aR{transform:rotate(-80deg)}.mg.stop .spray{transform:translate(120px,0) scale(-1.7,1.7);transform-origin:0 136px}
+.mg .spray circle{animation:mgSpray .36s ease-out infinite}.mg .spray circle:nth-child(2n){animation-delay:-.12s}.mg .spray circle:nth-child(3n){animation-delay:-.24s}.mg.stop .spray circle{animation:mgSpray .7s ease-out both}
+.mg.lift .lL,.mg.lift .lR{transform:translateY(-2px);animation:mgDangle 1.3s ease-in-out infinite}.mg.lift .lR{animation-delay:-.5s}.mg.lift svg{transform-origin:50% -60%;animation:mgSwayC 2.6s ease-in-out infinite}
+@keyframes mgSpray{from{transform:none;opacity:1}to{transform:translate(-30px,-26px) scale(1.5);opacity:0}}
+@keyframes mgDangle{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(14deg)}}
+@keyframes mgSwayC{0%,100%{transform:rotate(-2.500deg)}50%{transform:rotate(2.500deg)}}
+.it.cable,.it.track{bottom:auto;left:0;top:0;width:1280px}.it.track{opacity:0;transition:opacity .3s}.it.track.on{opacity:.8}.it.track.off{opacity:0;transition:opacity 3s}
 /* talking or thinking on top of whatever he's doing */
 .mg.yap .fc .talk{display:inline;transform-origin:60px 95px;animation:mgTalk .34s ease-in-out infinite alternate}.mg.yap .fc .smile,.mg.yap .fc .frown,.mg.yap .fc .flat,.mg.yap .fc .oh{display:none}
 .mg.hmm .dots{display:inline}.mg.hmm .dots circle{animation:mgDot 1.2s ease-in-out infinite}.mg.hmm .dots circle:nth-child(2){animation-delay:.2s}.mg.hmm .dots circle:nth-child(3){animation-delay:.4s}
@@ -132,7 +144,6 @@
 /* full-screen answers */
 #scene{position:absolute;inset:0;z-index:6;overflow:hidden;animation:scFade .35s ease-out}
 #scene .ab{position:absolute}#scene svg{display:block}
-#scene .q{position:absolute;left:64px;top:46px;width:900px;font-size:25px;line-height:34px;color:#A9BBC5}
 #scene .done{position:absolute;right:64px;top:36px;height:60px;padding:0 34px;border-radius:30px;border:1px solid #6D828F;font-size:20px;font-weight:500;z-index:2}
 #scene h1{font-weight:300;font-size:68px;line-height:76px;letter-spacing:-2px}
 #scene .cap{color:#C2D0D8;font-size:27px;line-height:37px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}

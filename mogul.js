@@ -23,6 +23,7 @@ const MOGUL = `<svg viewBox="0 0 120 140" aria-hidden="true">
 <g class="hat h-summer"><ellipse cx="60" cy="58" rx="57" ry="9" fill="var(--hl)"/><ellipse cx="60" cy="56" rx="57" ry="8" fill="var(--ha)"/><path d="M34 55C34 34 43 22 60 22s26 12 26 33q-26 7-52 0z" fill="var(--ha)"/><path d="M34 47q26 8 52 0v8q-26 8-52 0z" fill="var(--hb)"/></g>
 <g class="gog"><path d="M22 53h76v11H22z" fill="#22303A"/><rect x="33" y="44" width="54" height="25" rx="11" fill="#22303A"/><rect x="37" y="48" width="46" height="17" rx="8" fill="#8FD6F2"/><path d="M44 61l8-10M52 61l8-10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g></g>
 <g class="aL"><path d="M25 84L13 101" stroke="var(--ar)" stroke-width="12" stroke-linecap="round"/><circle cx="11" cy="104" r="8.500" fill="var(--gl)"/></g>
+<g class="chair"><path d="M60-86V24M60 24Q18 26 16 60V112" fill="none" stroke="#7A8F9B" stroke-width="5" stroke-linecap="round"/><path d="M46-88h28" stroke="#9DB2BF" stroke-width="8" stroke-linecap="round"/><path d="M8 118h104" stroke="#D9793F" stroke-width="9" stroke-linecap="round"/><path d="M10 74v40" stroke="#D9793F" stroke-width="7" stroke-linecap="round"/></g>
 <g class="umb" transform="translate(-16 -4)"><path d="M118 72V-18" stroke="#7A8F9B" stroke-width="4" stroke-linecap="round"/><path d="M54-12C58-44 84-56 118-56s60 12 64 44q-11-9-21 0q-11-9-22 0q-10-9-21 0q-11-9-22 0q-10-9-21 0q-11-9-21 0z" fill="#8FD6F2"/><path d="M96-12C97-36 106-52 118-56c12 4 21 20 22 44q-11-9-22 0q-11-9-22 0z" fill="#5FB4D6"/></g>
 <g class="aR"><path d="M95 84L107 101" stroke="var(--ar)" stroke-width="12" stroke-linecap="round"/><circle cx="109" cy="104" r="8.500" fill="var(--gl)"/></g>
 <g class="strm"><path d="M98 102Q124 94 132 138" fill="none" stroke="#FFD84A" stroke-width="6" stroke-linecap="round"/><path d="M100 101Q121 96 129 126" fill="none" stroke="#FFF2B0" stroke-width="2" stroke-linecap="round"/></g><g class="spl" fill="#FFD84A"><circle cx="126" cy="134" r="3"/><circle cx="138" cy="134" r="3.500"/><circle cx="132" cy="130" r="2.500"/></g><g class="sweat" fill="#8FD6F2"><path d="M20 62q-7 10 0 12t0-12z"/><path d="M100 58q-7 10 0 12t0-12z"/></g>
@@ -31,7 +32,8 @@ const MOGUL = `<svg viewBox="0 0 120 140" aria-hidden="true">
 <g class="mop"><path d="M96 48L126 124" stroke="#A97B4F" stroke-width="6" stroke-linecap="round"/><path d="M112 122h28l5 16h-38z" fill="#DCE9EF"/><path d="M118 124v13M126 124v13M134 124v13" stroke="#9DB2BF" stroke-width="2.500"/></g>
 <g class="bag"><path d="M102 104q8-8 16 0l5 18q-13 10-26 0z" fill="#2F6F4E"/><path d="M104 104l6-9 6 9" fill="none" stroke="#2F6F4E" stroke-width="4"/></g>
 <g class="can"><path d="M104 96h22v22h-22z" fill="#35B3B0"/><path d="M126 112l16-16M104 100q-10 6 0 14" stroke="#35B3B0" stroke-width="5" fill="none" stroke-linecap="round"/><g class="spl" fill="#8FD6F2"><circle cx="144" cy="104" r="3"/><circle cx="150" cy="112" r="3"/><circle cx="146" cy="120" r="3"/></g></g>
-<g class="skis"><path d="M10 139H112q10 0 14-9M4 134H104" stroke="#D9793F" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M12 104L-6 134M110 104L96 134" stroke="#7A8F9B" stroke-width="4" stroke-linecap="round"/></g>
+<g class="skis"><path d="M-6 134H112q12-1 17-12" stroke="#A8532B" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M-12 140H108q13-1 18-13" stroke="#FFB27A" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M36 134h22M66 134h22" stroke="#22303A" stroke-width="6" stroke-linecap="round"/><g class="pl"><path d="M11 104L-14 132" stroke="#9DB2BF" stroke-width="4" stroke-linecap="round"/><path d="M-17 124l10 9" stroke="#22303A" stroke-width="3"/></g><g class="pr"><path d="M109 104L88 134" stroke="#9DB2BF" stroke-width="4" stroke-linecap="round"/><path d="M84 126l10 8" stroke="#22303A" stroke-width="3"/></g></g>
+<g class="spray" fill="#EAF2F5"><circle cx="-14" cy="132" r="7"/><circle cx="-24" cy="126" r="5"/><circle cx="-18" cy="138" r="6"/><circle cx="-34" cy="134" r="4"/><circle cx="-28" cy="140" r="5"/></g>
 <g class="brd" transform="translate(0 -8)"><path d="M0 136q60 14 124-8-10 16-62 18T0 136z" fill="#FFD36E"/><path d="M20 140q50 4 90-8" stroke="#35B3B0" stroke-width="4" fill="none"/></g>
 <g class="pen"><path d="M112 98L126 62" stroke="#FFD36E" stroke-width="7"/><path d="M112 98l-2.500 9 6.500-6.500z" fill="#EAF2F5"/><path d="M126 62l2-5" stroke="#E88A4C" stroke-width="7"/></g>
 <g class="dots" fill="#8FD6F2"><circle cx="100" cy="22" r="4"/><circle cx="112" cy="14" r="5"/><circle cx="126" cy="5" r="6"/></g>
@@ -81,7 +83,7 @@ const Mogul = (() => {
   /* what the weather calls for */
   function prop() {
     if (M.prop) return M.prop;
-    const w = S.wx[CONFIG.homeCity]; if (!w || /^(climb|float|blast|pee|ride)/.test(M.pose)) return "";
+    const w = S.wx[CONFIG.homeCity]; if (!w || /^(climb|float|blast|pee|ride|lift|carve|tuck)/.test(M.pose)) return "";
     const k = kind(w.current.weather_code)[0];
     return k === "rain" && (M.pose === "idle" || M.pose === "sit") ? "umbrella" : k === "snow" && season() === "winter" ? "goggles" : k === "sun" && w.current.is_day && season() === "summer" ? "shades" : "";
   }
@@ -89,7 +91,7 @@ const Mogul = (() => {
   function pose(p, face) {
     M.pose = p; if (face) M.face = face;
     mg.className = look(p, prop(), M.mood || moodNow()) + " " + M.talk; mg.style.transform = M.face === -1 ? "scaleX(-1)" : "";
-    el.style.pointerEvents = /^(walk|climb|hop|float|blast|ride|plow)/.test(p) || (M.y > 700 && onMenu(M.x)) ? "none" : ""; /* never in the way of the page buttons */
+    el.style.pointerEvents = /^(walk|climb|hop|float|blast|ride|plow|lift|carve|tuck)/.test(p) || (M.y > 700 && onMenu(M.x)) ? "none" : ""; /* never in the way of the page buttons */
   }
   function put(x, y, ms) {
     el.style.transition = ms ? `transform ${ms}ms linear` : "none"; el.style.transform = `translate(${x}px,${y}px)`; M.x = x; M.y = y; if (M.open) follow(ms);
@@ -97,7 +99,7 @@ const Mogul = (() => {
   }
   /* a step is where he goes, how long it takes (ms, or pace = ms for each pixel), how long he stays, and what he does or says */
   function run(steps, then, tied = false) {
-    clearTimeout(timer); hush(); M.free = false; M.tied = tied; const j = $("mmess").querySelector(".jet"); if (j) j.remove();
+    clearTimeout(timer); hush(); M.free = false; M.tied = tied; $("mmess").querySelectorAll(".jet,.cable,.track:not(.off)").forEach((j) => j.remove()); /* left over if he was interrupted */
     const next = (i) => {
       if (i === steps.length) { M.prop = ""; if (then) then(); return; }
       const s = steps[i], x = s.x ?? M.x, y = s.y ?? M.y, ms = s.pace ? Math.max(300, Math.abs(x - M.x) * s.pace) : s.ms || 0; hush(); if (s.spot) { M.spot = s.spot; M.edge = s.edge || 1240; }
@@ -195,10 +197,10 @@ const Mogul = (() => {
     if (M.free) pose(talk === "hmm" ? "think" : "talk", 1); else pose(M.pose);
   }
   /* true when he takes it. Otherwise voice.js uses the big page, as before */
-  function think(question, mood) {
+  function think(mood) {
     if (!isOn() || busy()) return false;
     if (Timer.ringing) Timer.stop(); M.mood = mood; shut(); $("ans").hidden = true;
-    tell(question && question.length > 90 ? question.slice(0, 88) + "…" : question, "q", "hmm"); return true;
+    tell("", "", "hmm"); return true; /* only the dots: what was asked is not put on the screen */
   }
   function answer(m) {
     if (!isOn() || busy()) return false;

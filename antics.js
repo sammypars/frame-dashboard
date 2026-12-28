@@ -80,13 +80,14 @@ const ANTICS = (K) => {
   let stop;
   /* a shower: a few flakes or leaves for a minute or so, while the piles grow */
   function shower(ms = 120000, by = .34) {
+    if (winter()) Ledges.fall(ms, by / 2);
     if (CONFIG.snowflakes <= 0) return; clearTimeout(stop); const f = $("mfall"), fall = season() === "fall";
     if (f.dataset.of !== season() || !f.firstChild) f.innerHTML = Array.from({ length: CONFIG.snowflakes }, (_, i) => { const t = (fall ? 9 : 8) + (i * 37 % 10) / 2, w = fall ? 14 : 6 + i * 5 % 6; return `<i style="left:${Math.round((i + .3 + Math.random() * .5) * 1280 / CONFIG.snowflakes)}px;width:${w}px;height:${fall ? 9 : w}px;background:${fall ? LEAF[i % 4] : "#EAF2F5"};--dx:${Math.round(Math.random() * 120 - 60)}px;animation-duration:${t}s;animation-delay:${(i * 1.3 % 5).toFixed(1)}s"></i>`; }).join("");
     ["l", "r"].forEach((k) => pile(k, level[k] + by, ms)); f.dataset.of = season(); stop = setTimeout(() => { f.innerHTML = ""; }, ms + 3000);
   }
   const wet = () => winter() || season() === "fall";
   /* snow left alone is cleared when he is turned off or the season changes */
-  function clear() { clearTimeout(stop); $("mfall").innerHTML = ""; $("mbank").innerHTML = ""; level.l = level.r = 0; }
+  function clear() { Ledges.clear(); clearTimeout(stop); $("mfall").innerHTML = ""; $("mbank").innerHTML = ""; level.l = level.r = 0; }
   const deep = () => (level.l >= .6 || level.r >= .6 ? (level.l >= level.r || Timer.t ? "l" : "r") : "");
   /* he pushes it all to the far end, where it turns into something */
   function shovel(k = deep() || side(), then = null) {
@@ -117,6 +118,16 @@ const ANTICS = (K) => {
   /* ---------- the rest ---------- */
   /* right across the bottom and back. He is quick, and taps go through him on the way */
   const ride = (prop, words, list) => () => { const l = K.M.x < 640, a = l ? 130 : 1150, b = l ? 1150 : 130; return [go(a), wait("still", 1200, words, { prop, face: l ? 1 : -1 }), { x: b, y: F, ms: 1700, pose: "ride", prop }, { x: b, y: F, ms: 600, pose: "hop", prop, face: l ? -1 : 1 }, { x: a, y: F, ms: 1500, pose: "ride", prop }, end(list, l ? 1 : -1)]; };
+  /* up the screen on a chairlift, then down again in wide turns, leaving tracks that fade */
+  const line = (cls, box, d, style) => { const e = K.item(cls, box[0] + box[2] / 2, box[2], `<svg viewBox="${box.join(" ")}" aria-hidden="true"><path d="${d}" fill="none" stroke-linecap="round" ${style}/></svg>`); e.style.top = box[1] + "px"; e.style.left = box[0] + "px"; return e; };
+  function ski() {
+    const at = K.M.x < 640 ? 1 : -1, X = (x) => (at === 1 ? x : 1280 - x), top = { x: X(1130), y: 190 }, pts = [[1130, 190], [700, 330], [1010, 480], [420, 640], [230, F]].map(([x, y]) => [X(x), y]);
+    let cable; const tracks = [], undo = () => { cable && cable.remove(); tracks.forEach((t) => { t.classList.add("off"); setTimeout(() => t.remove(), 3000); }); };
+    const turn = (i, ms, pose = "carve", more) => { const [x0, y0] = pts[i - 1], [x, y] = pts[i]; return { x, y, ms, pose, prop: "skis", ...more, do: () => { const b = [Math.min(x0, x) - 8, y0 - 8, Math.abs(x - x0) + 16, y - y0 + 16], t = line("track", b, `M${x0} ${y0}Q${(x0 + x) / 2} ${y0 + (y - y0) * .3} ${x} ${y}`, 'stroke="#5F7F90" stroke-width="5"'); tracks.push(t); setTimeout(() => t.classList.add("on"), ms * .7); } }; };
+    return [go(X(110)), wait("still", 1100, "First chair.", { prop: "skis", face: at, do: () => { cable = line("cable", [0, 0, 1280, 800], `M${X(20)} ${F - 105}L${X(1270)} -51`, 'stroke="#3B4A54" stroke-width="3"'); } }),
+      { ...top, ms: 6500, pose: "lift", prop: "skis" }, wait("still", 1300, K.pick(["Dropping in.", "Nobody else on the hill. Perfect.", "Goggles down."]), { prop: "skis", face: -at, do: () => { cable.remove(); } }),
+      turn(1, 1050), turn(2, 850), turn(3, 1150), turn(4, 600, "tuck"), wait("stop", 1000, "", { prop: "skis", do: undo }), wait("jacks", 900), end(L.ski, at)];
+  }
   const RAMP = '<svg viewBox="0 0 150 66" aria-hidden="true"><path d="M0 66Q86 62 146 2l4 64z" fill="#EAF2F5"/><path d="M40 66Q112 56 146 14l4 52z" fill="#C3D8E2"/><path d="M146 2V-22" stroke="#7A8F9B" stroke-width="3"/><path d="M146-22l-20 6 20 7z" fill="#D9793F"/></svg>';
   /* he builds a ramp on the left, unless there is one, and flies over the page buttons */
   function jump() {
@@ -131,7 +142,7 @@ const ANTICS = (K) => {
   const angel = () => { const x = Math.round(spot()); return [go(x), wait("still", 1000, "Timber."), wait("angel", 4200, "Swoosh. Swoosh."), { x: x + 105, y: F, ms: 600, pose: "hop", face: -1, do: () => K.item("print", x, 120, ANGEL, 5) }, end(L.angel, 1)]; };
   const DO = {
     pee, poop, clean, shovel, rake: shovel, snowman, angel, jump, snow: () => [wait("jacks", 1800, "Let it snow.", { do: () => shower(45000, .5) })],
-    ski: ride("skis", "Clear the runway.", L.ski), surf: ride("board", "Surf’s up.", L.surf),
+    ski, surf: ride("board", "Surf’s up.", L.surf),
     flower: () => [...make("flower", 44, FLOWER, 10, "Planting something.", "can"), end(L.flower)], sandcastle: () => [...make("castle", 104, CASTLE, 10, "Digging the moat."), end(L.castle)],
     exercise: () => [go(spot()), wait("jacks", 2600, "One, two…"), wait("jacks", 2200, "…nineteen, twenty."), end(L.fun)], dance: () => [go(spot()), wait("dance", 5000, "♪ ♫ ♪"), wait("dance", 1500, "Big finish."), end(L.fun)]
   };
