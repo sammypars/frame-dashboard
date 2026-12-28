@@ -46,8 +46,20 @@ if (link && CONFIG.voiceUrl && navigator.mediaDevices) (() => {
       catch (e) { throw new Error("Couldn’t connect. Check your internet and try again."); }
       const j = await res.json(); if (j.error) throw new Error(j.error);
       $("heardq").textContent = j.question; $("hearda").textContent = j.answer; $("heard").hidden = false;
-      idle(j.onFrame ? `Answered in ${((Date.now() - asked) / 1000).toFixed(1)} seconds` : "The frame isn’t connected, so the answer is only here.");
+      const secs = Date.now() - asked; if (j.onFrame) timing(j.id, secs);
+      idle(j.onFrame ? `Answered in ${(secs / 1000).toFixed(1)} seconds` : "The frame isn’t connected, so the answer is only here.");
     } catch (e) { idle(e.message); } finally { clearTimeout(t); }
+  }
+
+  /* once the frame has started talking, say how long that took too */
+  async function timing(id, words) {
+    for (const wait of [2000, 3000, 5000]) {
+      await new Promise((r) => setTimeout(r, wait)); if (state !== "idle") return;
+      try {
+        const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify({ do: "hello" }) }), t = (await res.json()).took;
+        if (!t || t.id !== id) return; if (t.voice && state === "idle") { const at = (x) => ((words + x - t.words) / 1000).toFixed(1); note.textContent = `Heard you in ${at(t.heard)} seconds, words at ${at(t.words)}, voice at ${at(t.voice)}`; return; }
+      } catch (e) { return; }
+    }
   }
 
   btn.addEventListener("pointerdown", (e) => { if (e.button) return; if (state === "on") { stop(); return; } try { btn.setPointerCapture(e.pointerId); } catch (x) {} start(); });
