@@ -38,6 +38,7 @@ export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.busy = false; this.wrong = []; this.loading = null;
+    this.now = ""; this.talking = false; this.took = null; /* the latest question, whether it is being read aloud, and how long it took */
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -98,7 +99,8 @@ export class Room extends DurableObject {
   /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
   async webSocketMessage(ws, m) {
     if (m === "forget") await this.ctx.storage.delete("phone");
-    else if (m === "remote" || m === "mogul" || m === "parts") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* what this frame is new enough for */
+    else if (m === "remote" || m === "mogul" || m === "parts" || m === "stream") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* what this frame is new enough for */
+    else if (typeof m === "string" && m === "playing " + this.now && this.took && !this.took.voice) this.took.voice = Date.now() - this.took.began;
   }
   webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   webSocketError() {}
@@ -122,7 +124,7 @@ export class Room extends DurableObject {
     } else if (q?.do === "remove" && id) out = { id };
     else if (q?.do === "sample" && known(q.voice)) {
       if (q.here) return this.sample(q.voice); /* to listen on the phone */
-      if (this.remotes().length) { const sound = await this.sample(q.voice); this.tell({ type: "sample", fx: VOICES[q.voice].fx }, this.remotes()); this.tell(sound, this.remotes()); }
+      if (this.remotes().length) { const sound = await this.sample(q.voice); if (this.talking) throw new Oops(409, "Mogul is talking. Try again in a moment."); this.tell({ type: "sample", fx: VOICES[q.voice].fx }, this.remotes()); this.tell(sound, this.remotes()); }
     } else if (q?.do === "voices") return { favorites: (await this.ctx.storage.get("favorites")) || [] };
     else if (q?.do === "favorite" && known(q.voice)) {
       const list = ((await this.ctx.storage.get("favorites")) || []).filter((v) => v !== q.voice && known(v)); if (q.on === true) list.push(q.voice);
@@ -130,7 +132,7 @@ export class Room extends DurableObject {
     }
     else if (q?.do !== "hello") throw new Oops(400, "Unknown request");
     if (out) this.tell({ type: "remote", do: q.do, ...out }, this.remotes());
-    return { onFrame: this.remotes().length > 0 };
+    return { onFrame: this.remotes().length > 0, ...(q.do === "hello" && this.took ? { took: { id: this.took.id, heard: this.took.heard, words: this.took.answered, voice: this.took.voice } } : {}) };
   }
 
   /* A few words to hear a voice by. Each one is made once and kept, so listening again uses nothing up. */
@@ -178,12 +180,12 @@ export class Room extends DurableObject {
   }
 
   async ask(request) {
-    const began = Date.now(), took = {}, lap = (what) => { took[what] = Date.now() - began; };
+    const began = Date.now(), took = { began }, lap = (what) => { took[what] = Date.now() - began; };
     await this.checkPhone((request.headers.get("Authorization") || "").replace(/^Bearer /, ""), true); lap("checked");
     if (!this.env.ANTHROPIC_API_KEY) throw new Oops(503, "The voice assistant isn’t set up yet: its Claude key is missing.");
     if (this.busy) throw new Oops(409, "Still working on the last question.");
     this.busy = true;
-    const id = crypto.randomUUID();
+    const id = this.now = took.id = crypto.randomUUID(); this.took = took;
     let shown = false;
     try {
       const typed = (request.headers.get("Content-Type") || "").startsWith("application/json");
@@ -209,15 +211,20 @@ export class Room extends DurableObject {
       const able = this.frames().some((w) => w.deserializeAttachment()?.mogul), voice = this.voice(new URL(request.url).searchParams.get("voice"));
       /* a frame that can play speech in two parts gets the first sentence while the rest is still being written */
       const split = this.frames().length > 0 && this.frames().every((w) => w.deserializeAttachment()?.parts); let said, start = null;
-      const early = split && ((s) => { lap("sentence"); start = { text: s, sound: this.voiced(s, voice) }; start.sound.catch(() => {}); });
+      /* and one that can play speech while it is still being made gets it bit by bit, unless an effect needs all of it first */
+      const flow = split && !VOICES[voice].fx && this.frames().every((w) => w.deserializeAttachment()?.stream);
+      const early = split && ((s) => { lap("sentence"); start = { text: s, sound: this.voiced(s, voice, flow) }; start.sound.catch(() => {}); if (flow) talk(); });
+      /* he can start on the first sentence before the rest is written */
+      let whole, speaking = null; const text$ = new Promise((r) => { whole = r; });
+      const talk = () => { speaking ||= this.speak(id, text$, voice, start, flow).then(() => { lap("spoken"); console.log("took " + JSON.stringify(took)); }); this.ctx.waitUntil(speaking); };
       try { said = await answer(this.env, notes(outside, calendar), turns, question, { able, mood, early }); }
-      catch (e) { console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
+      catch (e) { whole(""); console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
       const { text } = said;
       await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);
       this.tell({ type: "answer", id, question, mood, ...said }); lap("answered");
       const frames = this.frames().length;
-      if (frames) this.ctx.waitUntil(this.speak(id, text, voice, start).then(() => { lap("spoken"); console.log("took " + JSON.stringify(took)); }));
-      return { question, answer: text, onFrame: frames > 0 };
+      whole(text); if (frames) talk();
+      return { id, question, answer: text, onFrame: frames > 0 };
     } catch (e) {
       if (shown) this.tell({ type: "error", id, text: e instanceof Oops ? e.message : "Something went wrong. Try again." });
       throw e;
@@ -234,27 +241,41 @@ export class Room extends DurableObject {
   }
 
   /* The words are already on the screen, so a problem here only means silence */
-  async say(text, voice) {
+  async say(text, voice, flow) {
     const v = VOICES[voice];
     const res = await this.env.AI.run(v.two ? "@cf/deepgram/aura-2-en" : "@cf/deepgram/aura-1", { text, speaker: v.as || voice, encoding: "mp3" }, { returnRawResponse: true });
     if (!res.ok) throw new Error("speech HTTP " + res.status);
-    return res.arrayBuffer();
+    return flow && res.body ? res.body : res.arrayBuffer();
   }
   voice(v) { return known(v) ? v : known(this.env.VOICE) ? this.env.VOICE : "asteria"; }
   /* if one of the newer voices fails, the usual one reads it */
-  async voiced(text, v) {
-    try { return { v, sound: await this.say(forVoice(text), v) }; }
-    catch (e) { if (!VOICES[v].two) throw e; console.error(e); const usual = this.voice(""); return { v: usual, sound: await this.say(forVoice(text), usual) }; }
+  async voiced(text, v, flow) {
+    try { return { v, sound: await this.say(forVoice(text), v, flow) }; }
+    catch (e) { if (!VOICES[v].two) throw e; console.error(e); const usual = this.voice(""); return { v: usual, sound: await this.say(forVoice(text), usual, flow) }; }
   }
-  /* start = the first sentence, already on its way to being speech. It only counts if the answer still begins with it. */
-  async speak(id, text, voice, start) {
-    const play = ({ v, sound }, more) => { this.tell({ type: "sound", id, fx: VOICES[v].fx, ...(more ? { more } : {}) }); this.tell(sound); };
+  /* start = the first sentence, already on its way to being speech. It only counts if the answer still begins with it.
+     flow = send the sound as it is made, which can be before the whole answer is known. A newer question stops an older answer. */
+  async speak(id, text$, voice, start, flow) {
+    const old = () => this.now !== id; let begun = false; this.talking = true;
+    const play = async ({ v, sound }, more) => {
+      if (old()) return;
+      if (!flow) { this.tell({ type: "sound", id, fx: VOICES[v].fx, ...(more ? { more } : {}) }); this.tell(sound); return; }
+      if (!begun) { begun = true; this.tell({ type: "sound", id, stream: true }); }
+      if (sound instanceof ArrayBuffer) { this.tell(sound); return; }
+      const from = sound.getReader();
+      for (;;) { const { done, value } = await from.read(); if (done) return; if (old()) { await from.cancel(); return; } if (value.byteLength) this.tell(value.slice().buffer); }
+    };
     try {
+      if (flow && start) await play(await start.sound, true);
+      const text = await text$; if (!text) return; /* no answer after all, and the frame has been told */
       const rest = start && text.startsWith(start.text) ? text.slice(start.text.length).trim() : null;
-      if (rest === null) { play(await this.voiced(text, voice)); return; }
-      const next = rest ? this.voiced(rest, voice) : null; if (next) next.catch(() => {});
-      play(await start.sound, !!next); if (next) play(await next);
-    } catch (e) { console.error(e); this.tell({ type: "silent", id }); }
+      if (rest === null) await play(await this.voiced(text, voice, flow));
+      else {
+        const next = rest ? this.voiced(rest, voice, flow) : null; if (next) next.catch(() => {});
+        if (!flow) await play(await start.sound, !!next); if (next) await play(await next);
+      }
+    } catch (e) { console.error(e); if (!begun && (await text$) && !old()) this.tell({ type: "silent", id }); } /* after the words */
+    finally { if (!old()) { if (begun) this.tell({ type: "soundend", id }); this.talking = false; } }
   }
 }
 

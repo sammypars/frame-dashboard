@@ -71,6 +71,12 @@ try {
   /* speech in two pieces, for a frame that can play them */
   ws.send("parts"); await wait(200); await log(); ws.got.length = 0; a = await typed("How much snow?"); await wait(300); l = (await log()).filter((x) => /aura/.test(x.ai)).map((x) => x.head);
   is("the first sentence is spoken first, then the rest", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,answer,sound,5000,sound,5000" && ws.got[2].more === true && !ws.got[4].more && l.length === 2 && /still snowing\.$/.test(l[0]) && l[1] === "The base is 41 inches." && l.join(" ") === a.answer, [ws.got, l]);
+  /* and a frame that can play it while it is being made */
+  ws.send("stream"); await wait(200); await log(); ws.got.length = 0; a = await typed("How much snow?"); await wait(500);
+  is("speech is passed on bit by bit, in one go", ws.got.filter((x) => x.type !== "answer").map((x) => x.type || "b").join().replace(/(b,)+/g, "b,") === "thinking,sound,b,soundend" && ws.got.find((x) => x.type === "sound").stream === true && ws.got.filter((x) => x.byteLength).reduce((n, x) => n + x.byteLength, 0) === 10000, ws.got);
+  ws.send("playing " + a.id); await wait(200); const h = await liv({ do: "hello" }); is("the phone can ask how long it took", h.took?.id === a.id && h.took.voice >= h.took.heard && h.took.words >= h.took.heard, h);
+  ws.got.length = 0; await fetch(base + "/ask?voice=bolt", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(300);
+  is("a voice with an effect still comes whole", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,answer,sound,5000,sound,5000" && ws.got[2].fx === "robot", ws.got);
   await mode("search"); ws.got.length = 0; a = await typed("When is the game?"); await wait(300); l = (await log()).filter((x) => /aura/.test(x.ai)).map((x) => x.head);
   is("words from before a search are never spoken", a.answer === "The game is at seven tonight." && ws.got.filter((x) => x.type === "sound").length === 1 && l.at(-1) === a.answer, [a, l]);
   await mode("mute"); ws.got.length = 0; await typed("x"); await wait(300); is("without speech the frame is told, once", ws.got.filter((x) => x.type === "silent").length === 1 && !ws.got.some((x) => x.type === "sound"), ws.got); await mode("");
