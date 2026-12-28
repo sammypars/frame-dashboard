@@ -6,8 +6,7 @@ const T = { data: store.get("training", null), view: "" };
 /* While a Winter League season is on, the page opens on it.
    T.data.league = { name, week, weeks, weekEnds, ends, until: the last day to show it, over, me: { weekMeters, meters, metersPlace, points }, behind: { name } for whoever is right behind you in season meters,
      overall: [{ place, name, color, score, me }], weekTeams: [{ place, name, color, earns, points, pointsPlace, pointsEarn, meters, metersPlace, metersEarn, me }],
-     byPoints: [{ place, name, team, value, me }], byMeters: the same,
-     people: [{ place, name, team, points, meters, metersPlace, me }] the top six by season points, with yourself last when you are lower }
+     byPoints: [{ place, name, team, value, me }], byMeters: the same }
    weekTeams has every team, with the standings points it would get if the week ended now. The other lists are the top three, plus your own row when it is lower. */
 const leagueOn = () => !!T.data?.league && (T.data.league.until || T.data.league.ends) >= today();
 const trainView = () => (leagueOn() ? T.view || (T.data.league.over ? "workouts" : "league") : "workouts");
@@ -20,6 +19,7 @@ function drawLeague() {
   const who = (x) => `<b>${x.place}</b>${x.color ? `<i style="background:${esc(x.color)}"></i>` : ""}<div class="ln"><div class="ell">${esc(x.name)}</div>${x.team ? `<small class="ell">${esc(x.team)}</small>` : ""}</div>`;
   const row = (x, val, c = "") => `<div class="lrow${c}${x.me ? " me" : ""}">${who(x)}${val}</div>`;
   const cell = (v, place, earn) => `<div class="lc">${v}<small>${place ? `${nth(place)}, +${earn}` : "none yet"}</small></div>`;
+  const solo = (title, list, f) => `<section class="solo${list.length > 3 ? " four" : ""}"><h2>${title}<span>season</span></h2>${list.map((x) => row(x, `<div class="lv">${f(x.value)}</div>`, " sm")).join("")}</section>`;
   /* second, first, third, like a real podium, each with its distance from you */
   const mine = g.me.meters, podium = [1, 0, 2].map((i) => g.byMeters[i]).filter(Boolean).map((x) => { const gap = Math.round(x.value) - Math.round(mine); return `<div class="p${Math.min(3, x.place)}${x.me ? " me" : ""}"><strong class="ell">${esc(x.name)}</strong><em>${meters(x.value)}</em><small>${x.me ? "You" : gap ? `${meters(Math.abs(gap))} ${gap > 0 ? "ahead" : "behind"}` : "Tied with you"}</small><i>${x.place}</i></div>`; }).join("");
   const spot = g.me.metersPlace, chase = `You’re ${nth(spot)}${g.behind ? `, ${esc(g.behind.name)} is behind you` : ""}`;
@@ -28,8 +28,7 @@ function drawLeague() {
 <section><h2>You</h2><div>${big(meters(g.me.weekMeters), "meters", g.over ? "Last week" : "This week")}${big(meters(g.me.meters), "meters", "Season")}${big(pts(g.me.points), "points", "Season")}</div></section></div>
 <div class="lists"><section><h2>Teams overall</h2>${g.overall.map((x) => row(x, `<div class="lv">${pts(x.score)}</div>`)).join("")}</section>
 <section class="lweek"><h2>Teams ${g.over ? "last" : "this"} week<span>Points</span><span>Meters</span><span>${g.over ? "Earned" : "Earns"}</span></h2>${g.weekTeams.map((x) => row(x, cell(pts(x.points), x.pointsPlace, x.pointsEarn) + cell(meters(x.meters), x.metersPlace, x.metersEarn) + `<div class="lv">+${pts(x.earns)}</div>`, " sm")).join("")}</section>
-${g.people ? `<section class="lweek lpeople"><h2>Individual season<span>Points</span><span>Meters</span></h2>${g.people.map((x) => row(x, `<div class="lc">${pts(x.points)}</div><div class="lc">${meters(x.meters)}<small>${x.metersPlace ? nth(x.metersPlace) : "none yet"}</small></div>`, " sm")).join("")}</section>`
-    : `<section><h2>Individual points<span>season</span></h2>${g.byPoints.map((x) => row(x, `<div class="lv">${pts(x.value)}</div>`)).join("")}</section>`}</div>`;
+<div>${solo("Individual points", g.byPoints, pts)}${solo("Individual meters", g.byMeters, meters)}</div></div>`;
 }
 const race = (s, tenths) => { const m = Math.floor(s / 60), x = s - m * 60; return `${m}:${(tenths ? x.toFixed(1) : String(Math.round(x))).padStart(tenths ? 4 : 2, "0")}`; };
 /* "2k+18-20" means that many seconds slower than your 2k split */
@@ -67,8 +66,7 @@ if (DEMO) {
     league: { name: "Demo League", week: 2, weeks: 6, weekEnds: at(2), ends: at(30), me: { weekMeters: 35000, meters: 90000, metersPlace: 2, points: 120.5 }, behind: { name: "Casey L." },
       overall: [team("Red Oars", "#e05a4e", 1), team("Blue Oars", "#5a9be0", 2), team("Green Oars", "#5fbf7a", 3)].map((x, i) => ({ ...x, score: 40 - i * 6, me: !i })),
       weekTeams: [team("Red Oars", "#e05a4e", 1, 90, 10, 80000, 10, true), team("Blue Oars", "#5a9be0", 2, 70, 9, 60000, 9), team("Green Oars", "#5fbf7a", 3, 50, 8, 40000, 8)],
-      byPoints: [who(1, "You", 120.5, true), who(2, "Alex M.", 100), who(3, "Casey L.", 80)], byMeters: [who(1, "Alex M.", 95000), who(2, "You", 90000, true), who(3, "Casey L.", 70000)],
-      people: [["You", 120.5, 90000, 2, true], ["Alex M.", 100, 95000, 1], ["Casey L.", 80, 70000, 3]].map(([name, points, meters, metersPlace, me], i) => ({ place: i + 1, name, team: ["Red Oars", "Blue Oars", "Green Oars"][i], points, meters, metersPlace, me })) }
+      byPoints: [who(1, "You", 120.5, true), who(2, "Alex M.", 100), who(3, "Casey L.", 80)], byMeters: [who(1, "Alex M.", 95000), who(2, "You", 90000, true), who(3, "Casey L.", 70000)] }
   };
 }
 safe(drawTraining);
