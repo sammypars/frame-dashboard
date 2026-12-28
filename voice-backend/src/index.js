@@ -110,6 +110,7 @@ export class Room extends DurableObject {
     }
     else if (m === "remote" || m === "mogul" || m === "parts" || m === "stream") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* what this frame is new enough for */
     else if (typeof m === "string" && m === "playing " + this.now && this.took && !this.took.voice) this.took.voice = Date.now() - this.took.began;
+    else if (typeof m === "string" && this.took && m.startsWith("gaps " + this.now + " ")) this.took.gaps = Math.min(99, parseInt(m.split(" ")[2]) || 0);
   }
   webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   webSocketError() {}
@@ -141,7 +142,7 @@ export class Room extends DurableObject {
     }
     else if (q?.do !== "hello") throw new Oops(400, "Unknown request");
     if (out) this.tell({ type: "remote", do: q.do, ...out }, this.remotes());
-    return { onFrame: this.remotes().length > 0, ...(q.do === "hello" && this.took ? { took: { id: this.took.id, heard: this.took.heard, words: this.took.answered, voice: this.took.voice } } : {}) };
+    return { onFrame: this.remotes().length > 0, ...(q.do === "hello" && this.took ? { took: { id: this.took.id, heard: this.took.heard, words: this.took.answered, made: this.took.made, voice: this.took.voice, gaps: this.took.gaps } } : {}) };
   }
 
   /* A few words to hear a voice by. Each one is made once and kept, so listening again uses nothing up. */
@@ -286,8 +287,15 @@ export class Room extends DurableObject {
       if (!flow) { this.tell({ type: "sound", id, fx: VOICES[v].fx, ...(more ? { more } : {}) }); this.tell(sound); return; }
       if (!begun) { begun = true; this.tell({ type: "sound", id, stream: true }); }
       if (sound instanceof ArrayBuffer) { this.tell(sound); return; }
-      const from = sound.getReader();
-      for (;;) { const { done, value } = await from.read(); if (done) return; if (old()) { await from.cancel(); return; } if (value.byteLength) this.tell(value.slice().buffer); }
+      /* the frame is slow with many tiny pieces, so gather them into about half a second of speech each */
+      const from = sound.getReader(); let bits = [], size = 0;
+      const send = () => { if (!size) return; const all = new Uint8Array(size); let at = 0; for (const b of bits) { all.set(b, at); at += b.length; } bits = []; size = 0; this.tell(all.buffer); };
+      for (;;) {
+        const { done, value } = await from.read(); if (old()) { await from.cancel(); return; }
+        if (done) { send(); return; }
+        if (this.took && !this.took.made) this.took.made = Date.now() - this.took.began;
+        bits.push(value); size += value.byteLength; if (size >= 3000) send();
+      }
     };
     try {
       if (flow && start) await play(await start.sound, true);

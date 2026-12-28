@@ -237,7 +237,7 @@ class Camera {
   label() { const c = this.cam; this.cap.textContent = c.name; this.sub.textContent = (this.playing ? "Live" : this.photoAt ? "Photo from " + clock(this.photoAt) : CONFIG.mountains[this.mtn].name) + (this.playing || !this.photoAt ? " · " + c.where : ""); }
   /* play only the camera someone can see */
   sync() {
-    const c = this.cam, want = S.live && !this.paused && c.yt && S.screen === this.screen && !document.hidden && !(this.bad[c.yt] > Date.now()) && location.protocol !== "file:";
+    const c = this.cam, want = S.live && !this.paused && c.yt && S.screen === this.screen && !document.hidden && !(this.bad[c.yt] > Date.now()) && (this.fr || !Camera.held) && location.protocol !== "file:";
     if (want && !this.fr) this.start(c.yt); else if (!want && this.fr) this.stop(); this.label();
   }
   start(id) {
@@ -249,11 +249,21 @@ class Camera {
   patience(s) { clearTimeout(this.wait); this.wait = setTimeout(() => this.fail(), s * 1000); }
   fail() { if (!this.fr) return; this.bad[this.vid] = Date.now() + 15 * 6e4; this.stop(); this.photo(); if (this.onFail) this.onFail(); }
   stop() { clearTimeout(this.wait); clearInterval(this.ping); if (this.fr) { this.fr.remove(); this.fr = null; } this.playing = false; this.seen = false; if (this.cap) this.label(); }
+  /* The live video takes about half of the frame's processor, which the voice needs. So while Mogul answers,
+     it pauses and the latest photo shows instead */
+  static hold(on) { if (!!Camera.held === on) return; Camera.held = on; cams.forEach((c) => c.rest(on)); }
+  rest(on) {
+    if (on && this.fr && !this.playing) this.stop();
+    if (!this.fr) { this.sync(); return; }
+    this.fr.classList.remove("on"); clearTimeout(this.wait); this.wait = null;
+    try { this.fr.contentWindow.postMessage(JSON.stringify({ event: "command", func: on ? "pauseVideo" : "playVideo", args: [] }), "https://www.youtube-nocookie.com"); } catch (e) {}
+    if (!on) { const f = this.fr; this.patience(30); setTimeout(() => { if (f === this.fr && !Camera.held && !this.wait) { f.classList.add("on"); if (!this.seen) { this.seen = true; if (this.onLive) this.onLive(); } } }, 5000); }
+  }
   message(d) {
     if (d.event === "onError") return this.fail();
-    const st = d.event === "onStateChange" ? d.info : d.info?.playerState; if (st == null) return;
+    const st = d.event === "onStateChange" ? d.info : d.info?.playerState; if (st == null || (Camera.held && st !== 0)) return;
     clearInterval(this.ping);
-    if (st === 1) { clearTimeout(this.wait); this.wait = null; if (!this.playing) { this.playing = true; this.label(); /* YouTube shows its buttons for a few seconds first */ const f = this.fr; setTimeout(() => { f.classList.add("on"); if (f === this.fr) { this.seen = true; if (this.onLive) this.onLive(); } }, 5000); } }
+    if (st === 1) { clearTimeout(this.wait); this.wait = null; if (!this.playing) { this.playing = true; this.label(); /* YouTube shows its buttons for a few seconds first */ const f = this.fr; setTimeout(() => { if (Camera.held) return; f.classList.add("on"); if (f === this.fr) { this.seen = true; if (this.onLive) this.onLive(); } }, 5000); } }
     else if (st === 0) this.fail(); else if (this.playing && !this.wait) this.patience(30);
   }
 }

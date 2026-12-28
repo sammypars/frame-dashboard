@@ -53,11 +53,11 @@ if (link && CONFIG.voiceUrl && navigator.mediaDevices) (() => {
 
   /* once the frame has started talking, say how long that took too */
   async function timing(id, words) {
-    for (const wait of [2000, 3000, 5000]) {
+    for (const wait of [2000, 3000, 5000, 8000]) {
       await new Promise((r) => setTimeout(r, wait)); if (state !== "idle") return;
       try {
         const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify({ do: "hello" }) }), t = (await res.json()).took;
-        if (!t || t.id !== id) return; if (t.voice && state === "idle") { const at = (x) => ((words + x - t.words) / 1000).toFixed(1); note.textContent = `Heard you in ${at(t.heard)} seconds, words at ${at(t.words)}, voice at ${at(t.voice)}`; return; }
+        if (!t || t.id !== id) return; if (t.voice && state === "idle") { const at = (x) => ((words + x - t.words) / 1000).toFixed(1); note.textContent = `Heard you in ${at(t.heard)} seconds, words at ${at(t.words)}, ${t.made ? `speech ready at ${at(t.made)}, ` : ""}voice at ${at(t.voice)}${t.gaps == null ? "" : t.gaps ? `, ${t.gaps} pause${t.gaps === 1 ? "" : "s"}` : ", no pauses"}`; if (t.gaps != null || !t.made) return; }
       } catch (e) { return; }
     }
   }

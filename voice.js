@@ -26,6 +26,7 @@ function vTake(m) {
   if (m.id === VO.closed) return;
   if (m.id !== VO.id) vQuiet();
   VO.id = m.id; if (m.type === "thinking" && m.question) store.set("asks", [...store.get("asks", []), Date.now()].slice(-20)); /* for his mood */
+  if (m.type === "thinking" || m.type === "answer") Camera.hold(true);
   if (m.type === "thinking") { if (vMogul(() => Mogul.think(m.mood || ""), 90)) return; vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90); }
   else if (m.type === "answer") { VO.last = m; if (vMogul(() => Mogul.answer(m), 60)) return; vShow("Mogul", m.question, m.text, 60); }
   else if (m.type === "error") { if (vMogul(() => Mogul.answer(m), 12)) return; vShow("Sorry", "", m.text, 12); }
@@ -47,7 +48,7 @@ function vShow(head, question, text, seconds) {
 }
 function vHideIn(s) { clearTimeout(VO.hide); VO.hide = setTimeout(vClose, s * 1000); }
 function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; VO.line = []; VO.on = VO.more = false; VO.feed = null; VO.turn = (VO.turn || 0) + 1; }
-function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; Mogul.close(); }
+function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; Mogul.close(); Camera.hold(false); }
 
 /* An answer can come as two pieces of sound: the first sentence, then the rest. They play one after the other. */
 function vPlay(buf) {
@@ -61,26 +62,37 @@ async function vNext() {
   vStart(URL.createObjectURL(blob), sample);
 }
 function vStart(url, sample) {
-  VO.url = url; player.src = url; if (!sample) vHideIn(180);
+  VO.url = url; player.src = url; if (!sample) vHideIn(180); vGo(sample);
+}
+function vGo(sample) {
   player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "AbortError") return; if (e.name === "NotAllowedError") { if (Mogul.open && VO.last) { Mogul.leave(); vShow("Mogul", VO.last.question, VO.last.text, 60); } $("ansplay").hidden = false; } vHideIn(60); });
 }
-/* Or it comes bit by bit while it is still being made, and plays as it arrives */
+/* Or it comes bit by bit while it is still being made, and plays as it arrives. It waits for a head start first,
+   in seconds of speech, so it doesn't run dry. Speech that comes in much faster than it plays needs less of one.
+   If it runs dry anyway, the head start grows, and it slowly shrinks again when all goes well. */
+const LEAD = { least: 2.5, quick: 1.2, most: 8, now: () => Math.min(LEAD.most, Math.max(LEAD.least, +store.get("voiceLead", 0) || 0)) };
 const vFlows = !!window.MediaSource && MediaSource.isTypeSupported("audio/mpeg");
 function vFlow() {
-  if (!vOpen()) return; const src = new MediaSource(), bits = []; let buf = null, over = false;
+  if (!vOpen()) return; const src = new MediaSource(), bits = []; let buf = null, over = false, waiting = true, gaps = 0, from = 0;
   const go = () => {
     if (VO.feed !== feed || !buf || buf.updating || src.readyState !== "open") return;
+    const b = buf.buffered, ahead = b.length ? b.end(b.length - 1) - player.currentTime : 0;
     if (bits.length) buf.appendBuffer(bits.shift()); else if (over) src.endOfStream();
+    const lead = LEAD.now(), quick = lead === LEAD.least && !gaps && ahead >= LEAD.quick && ahead * 1000 > 4 * (Date.now() - from);
+    if (waiting && (quick || ahead >= lead || (over && !bits.length))) { waiting = false; vGo(); }
   };
-  const feed = { add(b) { if (!over) { bits.push(b); go(); } }, end() { over = true; go(); } }; VO.feed = feed; VO.on = true;
+  const feed = { add(b) { if (!over) { from = from || Date.now(); bits.push(b); go(); } }, end() { over = true; go(); },
+    dry() { if (waiting || VO.feed !== feed || src.readyState !== "open") return; gaps++; waiting = true; player.pause(); store.set("voiceLead", Math.min(LEAD.most, LEAD.now() * 2)); go(); },
+    done() { if (!gaps) store.set("voiceLead", Math.max(LEAD.least, LEAD.now() * .95)); if (vws && vws.readyState === 1) vws.send(`gaps ${VO.id} ${gaps}`); } }; VO.feed = feed; VO.on = true;
   src.onsourceopen = () => { if (VO.feed !== feed) return; buf = src.addSourceBuffer("audio/mpeg"); buf.onupdateend = go; go(); };
-  vStart(URL.createObjectURL(src));
+  VO.url = URL.createObjectURL(src); player.src = VO.url; vHideIn(180);
 }
+player.onwaiting = () => { if (VO.feed) VO.feed.dry(); };
 /* tells the backend when the voice starts, so the phone can show how long it took */
 player.onplaying = () => { if (VO.id && VO.told !== VO.id && vOpen() && vws && vws.readyState === 1) { VO.told = VO.id; vws.send("playing " + VO.id); } };
 /* a piece is over: play the next one, wait a little for it, or finish */
 function vDone() {
-  VO.on = false; if (VO.line.length) { vNext(); return; }
+  VO.on = false; if (VO.feed) VO.feed.done(); if (VO.line.length) { vNext(); return; }
   if (VO.more && vOpen()) { vHideIn(15); return; }
   vSaid();
 }
