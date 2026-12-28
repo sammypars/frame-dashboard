@@ -38,7 +38,7 @@ To check the frame's speaker, hold the clock for a second and tap Test sound.
 ## Mogul
 Mogul is the little assistant on every page. He walks, climbs, naps from 10 PM to 7 AM, and dresses for the season and the weather. Short answers come up in his bubble, and the weather, your day, homework, new snow and timers get a full-screen animation (`scenes.js`). Answers over about 240 characters use the big page.
 He gets grumpy after a day without a question, and annoyed after six questions in 15 minutes. Those rules are in both `mogul.js` and `voice-backend/src/mood.js`, so change both.
-He takes a bathroom break about every half hour to an hour, or when tapped three times quickly or asked to. What he leaves disappears after 1 to 5 minutes (`mogulBreaks` in `config.js`, 0 = never).
+He takes a bathroom break about every half hour to an hour, or when tapped three times quickly or asked to. What he leaves disappears after 1 to 5 minutes (`mogulBreaks` in `config.js`, 0 = never). There are four ways he pees, in turn (`GAGS` in `mogul.js`).
 Turn him off in Settings on the frame. `config.js` sets his season, how often he moves, his bedtime and how many snowflakes fall (`flakes`: more than about 14 is choppy on the frame).
 
 ## Changing things

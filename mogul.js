@@ -24,7 +24,7 @@ const MOGUL = `<svg viewBox="0 0 120 140" aria-hidden="true">
 <g class="aL"><path d="M25 84L13 101" stroke="var(--ar)" stroke-width="12" stroke-linecap="round"/><circle cx="11" cy="104" r="8.500" fill="var(--gl)"/></g>
 <g class="umb" transform="translate(-16 -4)"><path d="M118 72V-18" stroke="#7A8F9B" stroke-width="4" stroke-linecap="round"/><path d="M54-12C58-44 84-56 118-56s60 12 64 44q-11-9-21 0q-11-9-22 0q-10-9-21 0q-11-9-22 0q-10-9-21 0q-11-9-21 0z" fill="#8FD6F2"/><path d="M96-12C97-36 106-52 118-56c12 4 21 20 22 44q-11-9-22 0q-11-9-22 0z" fill="#5FB4D6"/></g>
 <g class="aR"><path d="M95 84L107 101" stroke="var(--ar)" stroke-width="12" stroke-linecap="round"/><circle cx="109" cy="104" r="8.500" fill="var(--gl)"/></g>
-<g class="drip" fill="#FFD84A"><circle cx="102" cy="104" r="4.500"/><circle cx="102" cy="104" r="4.500"/><circle cx="102" cy="104" r="4.500"/></g>
+<g class="strm"><path d="M98 102Q124 94 132 138" fill="none" stroke="#FFD84A" stroke-width="6" stroke-linecap="round"/><path d="M100 101Q121 96 129 126" fill="none" stroke="#FFF2B0" stroke-width="2" stroke-linecap="round"/></g><g class="spl" fill="#FFD84A"><circle cx="126" cy="134" r="3"/><circle cx="138" cy="134" r="3.500"/><circle cx="132" cy="130" r="2.500"/></g><g class="sweat" fill="#8FD6F2"><path d="M20 62q-7 10 0 12t0-12z"/><path d="M100 58q-7 10 0 12t0-12z"/></g>
 <g class="pen"><path d="M112 98L126 62" stroke="#FFD36E" stroke-width="7"/><path d="M112 98l-2.500 9 6.500-6.500z" fill="#EAF2F5"/><path d="M126 62l2-5" stroke="#E88A4C" stroke-width="7"/></g>
 <g class="dots" fill="#8FD6F2"><circle cx="100" cy="22" r="4"/><circle cx="112" cy="14" r="5"/><circle cx="126" cy="5" r="6"/></g>
 <g class="zz" fill="#8FD6F2" font-family="Geist,sans-serif" font-weight="600"><text x="98" y="36" font-size="16">z</text><text x="108" y="24" font-size="21">z</text><text x="120" y="10" font-size="27">z</text></g></svg>`;
@@ -48,7 +48,10 @@ const LINES = {
   fall: ["I’ve been raked twice.", "Sweater weather. I’m mostly scarf.", "Leaves are falling. I’m staying put."],
   annoyed: ["Taking five. Union rules.", "I answered that. In spirit.", "My inbox is full. I don’t have one."],
   mad: ["Oh, you’re home. I hadn’t noticed.", "A whole day. Not one question.", "I’m fine. Ask anyone. Oh wait."],
-  pee: ["Yellow snow. Classic.", "Watering the plants.", "Nobody saw that.", "I made a lake."],
+  pee: ["Yellow snow. Classic.", "Watering the plants.", "Nobody saw that."],
+  name: ["Signed and dated.", "My best cursive yet.", "Limited edition. One of one."],
+  dance: ["That was a lot of cocoa.", "I made a lake.", "Nobody ski through that."],
+  blast: ["One small leak for mogulkind.", "Houston, I’m empty.", "Too much cocoa. Noted."],
   poop: ["That one’s a keeper.", "I’d give it ten minutes.", "Modern art.", "Don’t name it."],
   poke: ["Careful. I’m load-bearing.", "Yes? I was mid-pose.", "That tickles, professionally."],
   pokemad: ["Now you want to talk.", "Poking isn’t an apology."]
@@ -80,7 +83,7 @@ const Mogul = (() => {
   function pose(p, face) {
     M.pose = p; if (face) M.face = face;
     mg.className = look(p, prop(), M.mood || moodNow()); mg.style.transform = M.face === -1 ? "scaleX(-1)" : "";
-    el.style.pointerEvents = /^(walk|climb|hop|float)$/.test(p) || (M.y > 700 && onMenu(M.x)) ? "none" : ""; /* never in the way of the page buttons */
+    el.style.pointerEvents = /^(walk|climb|hop|float|blast)/.test(p) || (M.y > 700 && onMenu(M.x)) ? "none" : ""; /* never in the way of the page buttons */
   }
   function put(x, y, ms) {
     el.style.transition = ms ? `transform ${ms}ms linear` : "none"; el.style.transform = `translate(${x}px,${y}px)`; M.x = x; M.y = y;
@@ -88,7 +91,7 @@ const Mogul = (() => {
   }
   /* a step is where he goes, how long it takes, how long he stays, and what he does or says */
   function run(steps, then) {
-    clearTimeout(timer); hush();
+    clearTimeout(timer); hush(); const j = $("mmess").querySelector(".jet"); if (j) j.remove();
     const next = (i) => {
       if (i === steps.length) { if (then) then(); return; }
       const s = steps[i], x = s.x ?? M.x, y = s.y ?? M.y, ms = s.ms || 0; hush(); if (s.spot) { M.spot = s.spot; M.edge = s.edge || 1240; }
@@ -164,19 +167,46 @@ const Mogul = (() => {
     pee: () => (season() === "winter" ? '<path d="M4 58C10 36 34 28 52 30s42 8 46 28z" fill="#EAF2F5"/><path d="M20 58c4-14 18-20 32-20s28 6 32 20z" fill="#FFE27A"/><path d="M34 58c3-8 10-11 18-11s15 3 18 11z" fill="#F5C93B"/>' : '<ellipse cx="50" cy="51" rx="46" ry="8" fill="#F5C93B"/><ellipse cx="40" cy="49" rx="20" ry="3" fill="#FFE88F"/>'),
     poop: () => '<g class="steam" fill="none" stroke="#C2D0D8" stroke-width="3" stroke-linecap="round"><path d="M34 12q-5-5 0-10"/><path d="M66 12q5-5 0-10"/></g><path d="M18 58a10 10 0 0 1 4-19a10 10 0 0 1 8-15c8-1 18-3 16-14c12 2 18 9 14 16a9 9 0 0 1 8 14a10 10 0 0 1 12 18z" fill="#8A5A34"/><path d="M27 41q20 6 40-2M35 27q12 4 24-1" fill="none" stroke="#6B4224" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="47" r="2.500" fill="#0A1014"/><circle cx="56" cy="47" r="2.500" fill="#0A1014"/><path d="M45 51q4 4 8 0" fill="none" stroke="#0A1014" stroke-width="2.200" stroke-linecap="round"/>'
   };
-  function leaveIt(kindOf, x) {
-    const d = document.createElement("div"); d.className = "mess " + kindOf; d.style.left = x - 40 + "px"; d.innerHTML = `<svg viewBox="0 0 100 60" aria-hidden="true">${MESS[kindOf]()}</svg>`; $("mmess").appendChild(d);
-    setTimeout(() => { d.classList.add("gone"); setTimeout(() => d.remove(), 2000); }, (1 + Math.random() * 4) * 6e4);
+  const SNOWY = () => season() === "winter";
+  const LAKE = () => `<svg viewBox="0 0 250 48" aria-hidden="true">${SNOWY() ? '<path d="M2 47q14-26 60-24q30-10 66-4q40-8 70 4q42 0 50 24z" fill="#EAF2F5"/>' : ""}<ellipse cx="125" cy="39" rx="108" ry="8.500" fill="#F5C93B"/><ellipse cx="100" cy="36" rx="52" ry="3" fill="#FFE88F"/></svg>`;
+  const NAME = () => `<svg viewBox="0 0 210 48" aria-hidden="true">${SNOWY() ? '<path d="M0 48q4-40 40-43q70-6 130 0q36 4 40 43z" fill="#EAF2F5"/>' : ""}<g fill="none" stroke="#F2BE22" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${["M4 36L10 13L18 28L26 13L32 36", "M18 12a13 12 0 1 0 .1 0z", "M31 16Q16 6 8 20Q4 36 20 36Q31 36 31 26H21", "M6 12V26Q6 36 18 36T30 26V12", "M8 12V36H28"].map((d, n) => `<g transform="translate(${7 + n * 40} 1)"><path class="ltr" style="animation-delay:${n * .7}s" d="${d}"/></g>`).join("")}</g></svg>`;
+  function leaveIt(kindOf, x, w = 80, svg = `<svg viewBox="0 0 100 60" aria-hidden="true">${MESS[kindOf]()}</svg>`) {
+    const d = document.createElement("div"); d.className = `mess ${kindOf} ${w > 80 ? "wide" : ""}`; d.style.left = x - w / 2 + "px"; d.style.width = w + "px"; d.innerHTML = svg; $("mmess").appendChild(d);
+    setTimeout(() => { d.classList.add("gone"); setTimeout(() => d.remove(), 2000); }, (1 + Math.random() * 4) * 6e4); return d;
   }
+  /* the jet that lifts him. It grows as fast as he rises, and run() takes it away if he is interrupted */
+  const LIFT = 330;
+  function jet(x, up, ms) {
+    let d = $("mmess").querySelector(".jet"); if (!d) { d = document.createElement("div"); d.className = "jet"; d.style.left = x - 13 + "px"; d.style.height = LIFT + "px"; d.innerHTML = "<i></i><i></i>"; $("mmess").appendChild(d); void d.offsetWidth; }
+    d.style.transition = `transform ${ms}ms linear`; d.style.transform = `scaleY(${up ? 1 : 0})`;
+  }
+  /* four ways to pee. Each is a list of steps, starting where he stops */
+  const GAGS = {
+    classic: { at: () => (Math.random() < .5 ? 150 + Math.random() * 90 : 940 + Math.random() * 20), steps: (x) => [
+      { pose: "pee", face: 1, stay: 1100, say: "Don’t look.", do: () => leaveIt("pee", x + 50) }, { pose: "pee", face: 1, stay: 3000, say: "♪ ♫ ♪" },
+      { pose: "still", face: 1, stay: 900, say: "…done?" }, { pose: "pee", face: 1, stay: 700, say: "Nope." }, { pose: "still", face: 1, stay: 500 }, { pose: "pee", face: 1, stay: 450 },
+      { pose: "shimmy", face: 1, stay: 800 }, { x: x - 40, y: FLOOR, ms: 500, pose: "hop", face: 1 }, { pose: "talk", face: 1, stay: 4000, say: pick(LINES.pee) }] },
+    name: { at: () => 133, steps: (x) => [
+      { pose: "still", face: 1, stay: 1300, say: "Watch this." }, { pose: "pee", face: 1, stay: 500, do: () => leaveIt("pee", x + 137, 210, NAME()) },
+      { x: x + 160, y: FLOOR, ms: 2800, stay: 500, pose: "pee strut", face: 1 }, { pose: "shimmy", face: 1, stay: 700 },
+      { x: 118, y: FLOOR, ms: 800, pose: "hop", face: -1 }, { pose: "talk", face: 1, stay: 4500, say: pick(LINES.name) }] },
+    dance: { at: () => 250, steps: (x) => [
+      { pose: "hold", face: 1, stay: 1500, say: "Uh oh." }, { x: x + 90, y: FLOOR, ms: 420, pose: "walk" }, { pose: "hold", face: 1, stay: 700, say: "Occupied?!" }, { x: x - 90, y: FLOOR, ms: 700, pose: "walk" }, { pose: "hold", face: -1, stay: 800, say: "Who puts a menu here?" },
+      { x, y: FLOOR, ms: 420, pose: "walk" }, { pose: "hold", face: 1, stay: 700, say: "Too late." }, { pose: "relief", face: 1, stay: 4600, say: "Ahhhhhhhhh.", do: () => leaveIt("pee", x + 10, 250, LAKE()) },
+      { pose: "shimmy", face: 1, stay: 700 }, { pose: "talk", face: 1, stay: 4000, say: pick(LINES.dance) }] },
+    blast: { at: () => 950, steps: (x) => [
+      { pose: "pee", face: 1, stay: 1300, say: "♪ ♫ ♪" }, { pose: "hold", face: 1, stay: 900, say: "Hm. That’s a lot." },
+      { x, y: FLOOR - LIFT, ms: 650, pose: "blast", face: 1, do: () => jet(x, true, 650) }, { pose: "blast", face: 1, stay: 1500, say: "WHOA WHOA WHOA" }, { pose: "blast spin", face: 1, stay: 1500, say: "I CAN SEE BACHELOR" },
+      { x, y: FLOOR, ms: 420, pose: "blast", do: () => jet(x, false, 420) }, { pose: "splat", face: 1, stay: 1300, do: () => leaveIt("pee", x + 10, 250, LAKE()) }, { pose: "talk", face: 1, stay: 4000, say: pick(LINES.blast) }] }
+  };
+  const order = Object.keys(GAGS).sort(() => Math.random() - .5); let turn = 0; /* a different one each time */
   let went = Date.now();
   const due = () => CONFIG.mogulBreaks > 0 && Date.now() - went > CONFIG.mogulBreaks * 6e4 && $("mmess").childElementCount < 3;
-  function breakTime(kindOf = pick(["pee", "poop"])) {
-    went = Date.now(); const x = Math.round(Math.random() < .5 ? 150 + Math.random() * 90 : 940 + Math.random() * 20), pee = kindOf === "pee";
-    run([...(M.spot === "floor" ? [] : drop()), { ...walk(x), get ms() { return Math.max(300, Math.abs(x - M.x) * 9); } },
-      { pose: pee ? "pee" : "squat", face: 1, stay: 900, say: pee ? "Don’t look." : "One moment." },
-      { pose: pee ? "pee" : "squat", face: 1, stay: 3400, say: pee ? "♪ ♫ ♪" : "Nnnngh.", do: pee ? () => leaveIt("pee", x + 52) : null },
-      { x: pee ? x - 40 : x + 90, y: FLOOR, ms: 550, pose: "hop", face: pee ? 1 : -1, do: pee ? null : () => leaveIt("poop", x) },
-      { pose: "talk", face: pee ? 1 : -1, stay: 4000, say: pick(LINES[kindOf]) }], settle);
+  function breakTime(kindOf = pick(["pee", "poop"]), gag = order[turn++ % order.length]) {
+    went = Date.now(); const pee = kindOf === "pee", x = Math.round(pee ? GAGS[gag].at() : Math.random() < .5 ? 150 + Math.random() * 90 : 940 + Math.random() * 20);
+    run([...(M.spot === "floor" ? [] : drop()), { ...walk(x), get ms() { return Math.max(300, Math.abs(x - M.x) * 9); } }, ...(pee ? GAGS[gag].steps(x) : [
+      { pose: "squat", face: 1, stay: 900, say: "One moment." }, { pose: "squat", face: 1, stay: 3400, say: "Nnnngh." },
+      { x: x + 90, y: FLOOR, ms: 550, pose: "hop", face: -1, do: () => leaveIt("poop", x) }, { pose: "talk", face: -1, stay: 4000, say: pick(LINES.poop) }])], settle);
   }
 
   /* ---------- answering. voice.js calls these ---------- */

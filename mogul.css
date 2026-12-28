@@ -14,11 +14,33 @@
 @keyframes mgSteam{from{opacity:0;transform:translateY(8px)}50%{opacity:.8}to{opacity:0;transform:translateY(-6px)}}
 
 /* poses */
-.mg .drip{display:none}.mg.pee .drip{display:inline}.mg .drip circle{animation:mgDrip .6s linear infinite}.mg .drip circle:nth-child(2){animation-delay:-.2s}.mg .drip circle:nth-child(3){animation-delay:-.4s}
+.mg .strm,.mg .spl,.mg .sweat{display:none}.mg.pee .strm,.mg.relief .strm,.mg.pee .spl,.mg.relief .spl,.mg.hold .sweat{display:inline}
+.mg .strm{transform-origin:98px 102px;animation:mgStream .22s ease-in-out infinite alternate}.mg .spl circle{animation:mgSplash .4s ease-out infinite}.mg .spl circle:nth-child(2){animation-delay:-.13s}.mg .spl circle:nth-child(3){animation-delay:-.27s}
+.mg.strut .lL{animation:mgLeg .7s ease-in-out infinite}.mg.strut .lR{animation:mgLeg .7s ease-in-out -.35s infinite}
+.mg.shimmy .fc{display:none}.mg.shimmy .bd{animation:mgShimmy .13s linear infinite}
+.mg.hold .bd{animation:mgJiggle .2s ease-in-out infinite}.mg.hold .lL{transform:translate(9px,0) rotate(-24deg)}.mg.hold .lR{transform:translate(-9px,0) rotate(24deg)}.mg.hold .aL{transform:rotate(-46deg)}.mg.hold .aR{transform:rotate(46deg)}
+.mg.hold .smile,.mg.hold .flat,.mg.hold .lids{display:none}.mg.hold .frown{display:inline}.mg.hold .sweat{animation:mgSweat .5s ease-in infinite}
+.mg.relief .open,.mg.relief .brow,.mg.relief .lids,.mg.relief .frown,.mg.relief .flat{display:none}.mg.relief .shut,.mg.relief .smile{display:inline}.mg.relief .bd{animation:mgBreathe 1.6s ease-in-out infinite}
+.mg.blast .smile,.mg.blast .flat,.mg.blast .frown,.mg.blast .lids,.mg.blast .brow{display:none}.mg.blast .oh{display:inline}.mg.blast .ey{transform:scale(1.25)}
+.mg.blast .aL{animation:mgFlapL .18s ease-in-out infinite alternate}.mg.blast .aR{animation:mgFlapR .18s ease-in-out infinite alternate}.mg.blast .lL{transform:rotate(26deg)}.mg.blast .lR{transform:rotate(-26deg)}.mg.blast .bd{animation:mgWiggle .16s linear infinite}
+.mg.spin svg{animation:mgSpin .75s linear 2;transform-origin:50% 60%}
+.mg.splat svg{transform-origin:50% 100%;animation:mgSplat 1.3s ease-out}.mg.splat .open,.mg.splat .smile,.mg.splat .lids,.mg.splat .brow{display:none}.mg.splat .shut,.mg.splat .flat{display:inline}.mg.splat .frown{display:none}
+.mess.wide svg{height:auto}.mess.wide{height:48px}.mess .ltr{animation:mgInk .35s ease-out backwards}.mess.wide:has(.ltr){animation:scFade .4s}
+.jet{position:absolute;bottom:4px;width:26px;border-radius:13px 13px 6px 6px;background:#FFD84A;transform:scaleY(0);transform-origin:50% 100%;pointer-events:none}.jet i{position:absolute;top:6px;bottom:0;width:4px;left:6px;background:#FFF2B0;border-radius:2px;animation:mgJet .12s linear infinite alternate}.jet i+i{left:15px;animation-delay:-.06s}
+@keyframes mgStream{from{transform:scale(1,1)}to{transform:scale(.9,1.03)}}
+@keyframes mgSplash{from{transform:none;opacity:1}to{transform:translateY(-13px) scale(.4);opacity:0}}
+@keyframes mgShimmy{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes mgJiggle{0%,100%{transform:translateX(-3px) rotate(-3deg)}50%{transform:translateX(3px) rotate(3deg) translateY(3px)}}
+@keyframes mgSweat{from{transform:none;opacity:1}to{transform:translateY(16px);opacity:0}}
+@keyframes mgFlapL{from{transform:rotate(60deg)}to{transform:rotate(130deg)}}
+@keyframes mgFlapR{from{transform:rotate(-60deg)}to{transform:rotate(-130deg)}}
+@keyframes mgSpin{to{transform:rotate(360deg)}}
+@keyframes mgSplat{0%{transform:scale(1.45,.32)}55%{transform:scale(1.35,.42)}75%{transform:scale(.9,1.12)}100%{transform:none}}
+@keyframes mgInk{from{opacity:0}}
+@keyframes mgJet{from{transform:translateX(-2px)}to{transform:translateX(3px)}}
 .mg.pee .fc{display:none}.mg.pee .bd{animation:mgWiggle .5s ease-in-out infinite}
 .mg.squat .bd{animation:mgStrain .16s linear infinite}.mg.squat .open,.mg.squat .smile,.mg.squat .lids{display:none}.mg.squat .shut,.mg.squat .brow,.mg.squat .flat{display:inline}.mg.squat .frown{display:none}
 .mg.squat .lL{transform:rotate(20deg)}.mg.squat .lR{transform:rotate(-20deg)}.mg.squat .aL{transform:rotate(-24deg)}.mg.squat .aR{transform:rotate(24deg)}
-@keyframes mgDrip{from{transform:none}40%{transform:translate(16px,4px)}to{transform:translate(28px,30px)}}
 @keyframes mgWiggle{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
 @keyframes mgStrain{0%,100%{transform:translate(-1px,5px) scale(1.07,.88)}50%{transform:translate(1px,5px) scale(1.07,.88)}}
 .mg{width:100%;height:100%}
