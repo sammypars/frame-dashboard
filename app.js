@@ -529,7 +529,7 @@ let last = "";
 function tick() {
   const n = local(); if (n === last) return; const newHour = n.slice(0, 13) !== last.slice(0, 13); last = n;
   $("clock").textContent = clock(n, false); $("date").textContent = dfmt(n.slice(0, 10), { weekday: "long", month: "long", day: "numeric" });
-  safe(drawToday); drawStale(); if (newHour) { drawWeather(); safe(drawSki); safe(drawCalendar); }
+  safe(drawToday); drawStale(); if (newHour) { drawWeather(); safe(drawSki); safe(drawCalendar); if (typeof drawTraining === "function") safe(drawTraining); /* its file loads after this one */ }
   if (n.endsWith("T04:00") && performance.now() > 36e5 && navigator.onLine) location.reload();
 }
 const cams = [], [homeEl, skiEl] = document.querySelectorAll("[data-camera]");

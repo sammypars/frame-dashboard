@@ -17,6 +17,8 @@ const frame = (key, origin = Origin) => new Promise((ok) => {
 try {
   for (let i = 0; i < 100; i++) { try { await fetch(base + "/__log"); break; } catch (e) { if (/failed to start/.test(out)) break; await wait(300); } }
   is("other websites get nothing", (await fetch(base + "/ask", { method: "POST", headers: { Origin: "https://evil.example" } })).status === 404);
+  const pub = await (await fetch(base + "/threshold-key")).json();
+  is("the key Threshold checks is public, and only the public half", Object.keys(pub).sort().join() === "crv,kty,x,y", pub);
   is("a wrong phone key is refused", (await typed("hi", { Authorization: "Bearer " + "b".repeat(32) })).status === 401);
   is("no key is refused", (await typed("hi", { Authorization: "" })).status === 401);
   is("a wrong frame key is refused", (await frame("e".repeat(64))) === null);
@@ -24,11 +26,14 @@ try {
   let l = await log(); is("nothing reached Claude or the speech models", !l.some((x) => x.claude || x.ai), l);
 
   let a = await typed("How deep is it?"); is("without a frame the phone still gets the answer", a.status === 200 && a.onFrame === false && /41 inches/.test(a.answer), a);
-  l = await log(); is("and no speech is used up", !l.some((x) => /aura/.test(x.ai)), l);
+  l = await log(); const loaded = l; is("and no speech is used up", !l.some((x) => /aura/.test(x.ai)), l);
 
   const ws = await frame(FRAME); is("the frame connects", !!ws); if (!ws) throw new Error("no frame");
   ws.send("ping"); await wait(1800); is("ping gets pong", ws.got.shift() === "pong");
-  l = await log(); is("the calendar loads ahead of time", l.some((x) => x.calendar), l);
+  l = [...loaded, ...(await log())]; is("the calendar loads ahead of time", l.some((x) => x.calendar), l);
+  const sent = l.find((x) => x.training)?.training, spki = await crypto.subtle.importKey("jwk", pub, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  is("the training loads too, with a signature Threshold can check", sent && sent.sig.length === 86 && await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, spki, Buffer.from(sent.sig, "base64url"), new TextEncoder().encode("frame-feed:" + sent.at)), sent);
+  is("a frame without the page isn't sent it", !ws.got.some((x) => x.type === "training"), ws.got);
   a = await ask(new Uint8Array(64000).fill(82), { "Content-Type": "audio/wav" }); await wait(300);
   is("a recording gets an answer", a.status === 200 && a.question === "How much snow did Bachelor get?" && a.onFrame, a);
   is("the frame sees each step, then the sound", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,thinking,answer,sound,5000", ws.got);
@@ -39,11 +44,13 @@ try {
   is("no keys are in what Claude sees", !JSON.stringify(c.claude).includes(FRAME) && !JSON.stringify(c.claude).includes(PHONE));
   is("follow-ups remember the last question", c.claude.messages.length === 3 && c.claude.messages[0].content === "How deep is it?", c.claude.messages.length);
   is("model, effort and fallback are set", c.claude.model === "claude-sonnet-5-6" && c.claude.output_config.effort === "low" && c.claude.fallbacks === "default" && /server-side-fallback/.test(c.beta), c);
+  is("and the training: a day's meters and points, totals, workouts and standings", /12,000 m, 20\.5 points \| erg, 12,000 m, split 2:10/.test(said) && /Last 7 days: 12,000 m, 21\.5 points/.test(said) && /PM 2x20' \(2k\+18\)\. practice 17:30 to 19:00 at Boathouse/.test(said) && /1\. Red Oars 40/.test(said) && /so 2:18\./.test(said), said);
   if (process.env.SHOW) console.log(said);
 
   ws.got.length = 0; const liv = async (b, h = {}) => { const r = await fetch(base + "/live", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, ...h }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   is("a wrong key can't change the frame", (await liv({ do: "show", page: "ski" }, { Authorization: "Bearer " + "b".repeat(32) })).status === 401 && !ws.got.length, ws.got);
   is("a frame from before the remote is left alone", (await liv({ do: "show", page: "ski" })).onFrame === false && !ws.got.length, ws.got);
+  ws.send("training"); await wait(200); is("a frame with the page gets it", ws.got.length === 1 && ws.got[0].data.league.name === "Test League" && !("history" in ws.got[0].data), ws.got); ws.got.length = 0;
   ws.send("remote"); await wait(200);
   is("hello says the frame is on, quietly", (await liv({ do: "hello" })).onFrame === true && !ws.got.length, ws.got);
   await liv({ do: "show", page: "ski" }); await liv({ do: "save", settings: { homeCity: "eugene" } }); await liv({ do: "send", id: "abcdef123456", text: " Dinner ", minutes: 10 }); await liv({ do: "remove", id: "abcdef123456" }); await wait(200);

@@ -10,7 +10,7 @@ function vConnect() {
   let ws; try { ws = new WebSocket(CONFIG.voiceUrl.replace(/^http/, "ws") + "/frame", ["frame", "key." + l.key]); } catch (e) { console.warn("voice: " + e.message); return; }
   vws = ws; ws.binaryType = "arraybuffer";
   ws.onopen = () => {
-    vMisses = 0; vHeard = Date.now(); ws.send("remote"); ws.send("parts"); if (vFlows) ws.send("stream"); if (CONFIG.mogul && store.get("mogul", true)) ws.send("mogul"); /* he can do animations and timers */
+    vMisses = 0; vHeard = Date.now(); ws.send("remote"); ws.send("training"); ws.send("parts"); if (vFlows) ws.send("stream"); if (CONFIG.mogul && store.get("mogul", true)) ws.send("mogul"); /* he can do animations and timers */
     /* a dead Wi-Fi connection can look open, so check that something answers */
     clearInterval(vPing); vPing = setInterval(() => { if (Date.now() - vHeard > 75000) ws.close(); else if (ws.readyState === 1) ws.send("ping"); }, 25000);
   };
@@ -20,6 +20,7 @@ function vConnect() {
 
 function vTake(m) {
   if (m.type === "remote") { takeLive(m); return; }
+  if (m.type === "training") { takeTraining(m.data); return; }
   if (m.type === "sample") { if (!vOpen()) { vQuiet(); VO.sound = "sample"; VO.fx = m.fx; } return; } /* never talks over an answer */
   if (m.timer !== undefined && m.type === "answer") safe(() => Timer.set(m.timer)); /* even if the answer was closed early */
   if (m.id === VO.closed) return;

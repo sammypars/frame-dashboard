@@ -13,6 +13,15 @@ globalThis.fetch = async (input, init) => {
     const h = Array.from({ length: 168 }, (_, i) => `${day(Math.floor(i / 24))}T${String(i % 24).padStart(2, "0")}:00`), d = Array.from({ length: 7 }, (_, i) => day(i));
     return J(u.searchParams.get("latitude").split(",").map(() => ({ current: { temperature_2m: 31.4, weather_code: 71, wind_speed_10m: 8, wind_gusts_10m: 19 }, hourly: { time: h, temperature_2m: h.map(() => 30), precipitation_probability: h.map(() => 60), weather_code: h.map(() => 71) }, daily: { time: d, weather_code: d.map(() => 71), temperature_2m_max: d.map(() => 34), temperature_2m_min: d.map(() => 21), precipitation_probability_max: d.map(() => 80), snowfall_sum: d.map(() => 4.2), sunrise: d.map((x) => x + "T07:38"), sunset: d.map((x) => x + "T16:33") } })));
   }
+  if (u.hostname === "threshold.example") {
+    log.push({ training: { at: q.headers.get("x-at"), sig: q.headers.get("x-sig") } }); if (mode === "nofeed") return J({ error: "Not allowed" }, 401);
+    const me = { place: 1, name: "Pat Q.", team: "Red Oars", me: true };
+    return J({ at: Date.now(), bests: [{ distance: 2000, seconds: 480, set_at: "2026-12-01" }],
+      page: { days: [{ d: day(0), items: [{ slot: "PM", text: "2x20'", more: "2k+18", own: false, done: false }], practice: { s: day(0) + "T17:30", e: day(0) + "T19:00", where: "Boathouse" } }], meters: { [day(-1)]: 12000 }, best: [{ distance: 2000, seconds: 480 }],
+        league: { name: "Test League", week: 2, weeks: 6, weekStarts: day(-3), weekEnds: day(3), ends: day(20), me: { team: "Red Oars", weekMeters: 12000, weekPoints: 20.5, meters: 50000, points: 90.5, metersPlace: 1, pointsPlace: 1 }, overall: [], byPoints: [], byMeters: [], weekTeams: [{ name: "Red Oars", points: 20.5, pointsPlace: 1, meters: 12000, metersPlace: 2, earns: 18 }] } },
+      standings: { overall: [{ place: 1, name: "Red Oars", score: 40, me: true }], byPoints: [{ ...me, value: 90.5 }], byMeters: [{ ...me, value: 50000 }], weekPoints: [{ ...me, value: 20.5 }], weekMeters: [{ ...me, value: 12000 }] },
+      history: [{ d: day(-1), m: 12000, p: 20.5, did: ["erg, 12,000 m, split 2:10"] }, { d: day(-40), m: 8000, did: ["on the water, 8,000 m"] }], bonusDays: { [day(-2)]: 1 } });
+  }
   if (u.hostname === "sammypars.github.io") return J({ snow_report: { date: "2026-12-27 07:30:00", base_depth: 41, computed: { "24_hour": 6, "48_hour": 9, "7_day": 31 } }, lifts: [{ name: "Little Pine", status: "open", season: "winter" }, { name: "Summit", status: "closed", season: "winter" }] });
   if (u.hostname === "api.anthropic.com") {
     const b = await q.json(); log.push({ claude: b, beta: q.headers.get("anthropic-beta") });

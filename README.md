@@ -1,6 +1,6 @@
 # Frame dashboard
 
-A full-screen page for the 1280 x 800 picture frame: Home, Weather, Calendar and Ski. Swipe between them.
+A full-screen page for the 1280 x 800 picture frame: Home, Weather, Calendar, Ski and Training. Swipe between them.
 
 ## Try it
 Open `index.html` in a browser. Add `?demo=1` to the website address to see made-up calendar events.
@@ -41,6 +41,10 @@ He gets grumpy after a day without a question, and annoyed after six questions i
 He is always up to something, and `antics.js` has all of it: snowmen, skiing, snow angels, flowers, sandcastles, surfing, raking and more, by season. In winter and fall, snow or leaves pile up beside the page buttons until he clears them. He keeps going while he answers.
 He takes a bathroom break about every half hour to an hour, or when tapped three times quickly. Pee and poop disappear after 1 to 5 minutes (`mogulBreaks` in `config.js`, 0 = never), or when he is told to clean up. He can be asked to do any of these.
 Turn him off in Settings on the frame. `config.js` sets his season, how often he moves, his bedtime and how many snowflakes fall (`flakes`: more than about 14 is choppy on the frame).
+
+## Training
+The Training page shows the Winter Training League and the week's workouts from the Threshold rowing app. It is drawn by `training.js`. The voice backend reads Threshold about every 5 minutes while the frame is on and sends the page what it needs, so `voiceUrl` has to be set. Mogul gets the same numbers, plus meters and points for every day, so he can be asked about them.
+The link is read-only and only answers the voice backend. No training data is kept in this repo. Its other half is the `frame-feed` function in Threshold.
 
 ## Changing things
 `config.js` has the cities, mountains, cameras and refresh times. If a live camera stops, its YouTube id probably changed: update `yt`.

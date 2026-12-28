@@ -9,6 +9,7 @@
   "vars": {
     "SITE": "https://sammypars.github.io",
     "MODEL": "claude-sonnet-5-6", // or "claude-opus-5-6" (costs twice as much), or "claude-haiku-5-5" (costs far less)
+    "TRAINING": "https://vnfrzqxuckrnbclikvla.supabase.co/functions/v1/frame-feed", // the Threshold app's read-only link. It only answers this backend
     "VOICE": "asteria",         // others: athena, luna, orion, arcas, zeus, helios
     "MAX_QUESTIONS": "60"       // a day, so a mistake can't run up a bill
   }

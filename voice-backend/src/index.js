@@ -5,12 +5,13 @@ import { answer } from "./claude.js";
 import { moodOf } from "./mood.js";
 import { VOICES, known } from "./voices.js";
 import { loadCalendar, loadOutside, notes } from "./facts.js";
+import { loadTraining, publicKey, trainingNotes } from "./training.js";
 
 const MAX_AUDIO = 1_500_000;          // about 45 seconds of 16 kHz sound
 const KNOWN_FOR = 10 * 60_000;        // how long a phone's key is trusted before asking Google again
 const QUICK_FOR = 24 * 60 * 60_000;   // the same for the remote, which checks again in the background
 const CHAT_FOR = 10 * 60_000;         // follow-up questions work for this long
-const OUTSIDE_FOR = 10 * 60_000, CALENDAR_FOR = 15 * 60_000;
+const OUTSIDE_FOR = 10 * 60_000, CALENDAR_FOR = 15 * 60_000, TRAINING_FOR = 5 * 60_000;
 const OUTSIDE_OK = 2 * 60 * 60_000;    // weather this old still answers a question, while newer weather loads for the next one
 
 /* an error whose words are fine to show on a screen */
@@ -19,6 +20,8 @@ class Oops extends Error { constructor(status, text) { super(text); this.status 
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    /* Threshold reads this to check that a request for Sammy's training really comes from here. It is meant to be public. */
+    if (path === "/threshold-key" && request.method === "GET") return env.ROOM.get(env.ROOM.idFromName("home")).fetch(request);
     if (request.headers.get("Origin") !== env.SITE) return new Response("Not found", { status: 404 });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
     const ok = (path === "/frame" && request.headers.get("Upgrade") === "websocket") || ((path === "/ask" || path === "/live") && request.method === "POST");
@@ -45,6 +48,7 @@ export class Room extends DurableObject {
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/frame") return this.connect(request);
+    if (path === "/threshold-key") return Response.json(await publicKey(this.ctx.storage));
     let status = 200, body;
     try { body = await (path === "/live" ? this.live(request) : this.ask(request)); }
     catch (e) {
@@ -99,6 +103,11 @@ export class Room extends DurableObject {
   /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
   async webSocketMessage(ws, m) {
     if (m === "forget") await this.ctx.storage.delete("phone");
+    else if (m === "training") {
+      ws.serializeAttachment({ ...ws.deserializeAttachment(), training: true });
+      const t = await this.ctx.storage.get("training"); if (t) this.tell({ type: "training", data: t.page }, [ws]);
+      await this.refreshTraining();
+    }
     else if (m === "remote" || m === "mogul" || m === "parts" || m === "stream") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* what this frame is new enough for */
     else if (typeof m === "string" && m === "playing " + this.now && this.took && !this.took.voice) this.took.voice = Date.now() - this.took.began;
   }
@@ -149,8 +158,22 @@ export class Room extends DurableObject {
   /* Google can take minutes to answer, so the calendar and the weather are fetched ahead of time while a frame is connected */
   async alarm() {
     if (!this.frames().length) return;
-    await Promise.all([this.refreshCalendar(), this.refreshOutside().catch((e) => console.error("outside: " + e.message))]);
-    await this.ctx.storage.setAlarm(Date.now() + CALENDAR_FOR);
+    /* set first, so a problem below can't stop the next one */
+    await this.ctx.storage.setAlarm(Date.now() + TRAINING_FOR);
+    const old = await this.ctx.storage.get("calendar"), tried = (await this.ctx.storage.get("calendarTried")) || 0;
+    const late = Date.now() - Math.max(old?.at || 0, tried) > CALENDAR_FOR - 60_000; if (late) await this.ctx.storage.put("calendarTried", Date.now());
+    await Promise.all([late && this.refreshCalendar(), this.refreshOutside().catch((e) => console.error("outside: " + e.message)), this.refreshTraining()]);
+  }
+  /* the workouts, meters and league standings, kept fresh for questions and sent to frames that have the page */
+  refreshTraining() {
+    return (this.training ||= (async () => {
+      try {
+        const old = await this.ctx.storage.get("training"); if (!this.env.TRAINING || Date.now() - (old?.at || 0) < 60_000) return;
+        const t = await loadTraining(this.env.TRAINING, this.ctx.storage); await this.ctx.storage.put("training", { ...t, at: Date.now() });
+        this.tell({ type: "training", data: t.page }, this.frames().filter((w) => w.deserializeAttachment()?.training));
+      } catch (e) { console.error("training: " + e.message); }
+      finally { this.training = null; }
+    })());
   }
   async refreshCalendar() {
     try { const { url, key } = this.link(); await this.ctx.storage.put("calendar", { at: Date.now(), events: await loadCalendar(url, key) }); }
@@ -204,8 +227,9 @@ export class Room extends DurableObject {
       this.tell({ type: "thinking", id, question, mood }); shown = true; lap("heard");
 
       const now = Date.now();
-      const outside = await weather, calendar = await this.ctx.storage.get("calendar");
+      const outside = await weather, calendar = await this.ctx.storage.get("calendar"), training = await this.ctx.storage.get("training");
       if (now - (calendar?.at || 0) > CALENDAR_FOR) this.ctx.waitUntil(this.refreshCalendar());
+      if (now - (training?.at || 0) > TRAINING_FOR) this.ctx.waitUntil(this.refreshTraining());
       const turns = ((await this.ctx.storage.get("turns")) || []).filter((t) => now - t.at < CHAT_FOR).slice(-6);
 
       const able = this.frames().some((w) => w.deserializeAttachment()?.mogul), voice = this.voice(new URL(request.url).searchParams.get("voice"));
@@ -217,7 +241,7 @@ export class Room extends DurableObject {
       /* he can start on the first sentence before the rest is written */
       let whole, speaking = null; const text$ = new Promise((r) => { whole = r; });
       const talk = () => { speaking ||= this.speak(id, text$, voice, start, flow).then(() => { lap("spoken"); console.log("took " + JSON.stringify(took)); }); this.ctx.waitUntil(speaking); };
-      try { said = await answer(this.env, notes(outside, calendar), turns, question, { able, mood, early }); }
+      try { said = await answer(this.env, notes(outside, calendar) + "\n\n" + trainingNotes(training), turns, question, { able, mood, early }); }
       catch (e) { whole(""); console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
       const { text } = said;
       await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);
@@ -233,9 +257,9 @@ export class Room extends DurableObject {
 
   async hear(audio) {
     if (audio.byteLength < 2000) return "";
-    let r;
+    let r; const teams = ((await this.ctx.storage.get("training"))?.standings?.overall || []).map((x) => x.name);
     try {
-      r = await this.env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: base64(audio), language: "en", vad_filter: true, initial_prompt: "A question about Bend, Eugene, Lowell, Mt. Bachelor, Willamette Pass, homework or the calendar." });
+      r = await this.env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: base64(audio), language: "en", vad_filter: true, initial_prompt: "A question about Bend, Eugene, Lowell, Mt. Bachelor, Willamette Pass, homework, the calendar, or rowing: league standings, points, meters, 2k, split, erg." + (teams.length ? ` The teams are ${teams.join(", ")}.` : "") });
     } catch (e) { console.error(e); throw new Oops(502, "Couldn’t turn that into words. The free daily allowance may be used up."); }
     return r.text || "";
   }

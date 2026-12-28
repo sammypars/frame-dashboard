@@ -4,7 +4,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 /* The private link stays after the # in the address, which browsers never send to a website.
    It is left there so that a Home Screen icon keeps working. */
 const link = location.hash.match(/^#([\w-]+)\.([\w-]+)$/);
-const PAGES = { home: "Home", weather: "Weather", calendar: "Calendar", ski: "Ski", cams: "Webcams" };
+const PAGES = { home: "Home", weather: "Weather", calendar: "Calendar", ski: "Ski", cams: "Webcams", training: "Training" };
 const KEEP = [[0, "Until tapped"], [10, "10 min"], [60, "1 hour"]];
 const names = (o) => Object.entries(o).map(([k, x]) => [k, x.name]);
 const CHOICES = {
