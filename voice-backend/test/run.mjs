@@ -34,6 +34,7 @@ try {
   is("the frame sees each step, then the sound", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,thinking,answer,sound,5000", ws.got);
   l = await log(); const c = l.find((x) => x.claude); is("the phone's key is remembered", !l.some((x) => x.google), l);
   const said = c.claude.messages.at(-1).content;
+  is("the answer is streamed", c.claude.stream === true);
   is("Claude is told the weather, snow and calendar", /31°F, snow/.test(said) && /6 in in 24 hours/.test(said) && /Lifts open: 1 of 2/.test(said) && /Dentist/.test(said) && /Essay draft \(homework, English 11\)/.test(said) && !/Old thing/.test(said), said);
   is("no keys are in what Claude sees", !JSON.stringify(c.claude).includes(FRAME) && !JSON.stringify(c.claude).includes(PHONE));
   is("follow-ups remember the last question", c.claude.messages.length === 3 && c.claude.messages[0].content === "How deep is it?", c.claude.messages.length);
@@ -67,6 +68,17 @@ try {
   const talk = async (v) => { await fetch(base + "/ask?voice=" + v, { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(200); return (await log()).find((x) => /aura/.test(x.ai))?.speaker; };
   const heard = [await talk("zeus"), await talk("bob")]; is("answers use the phone's voice, or the usual one", heard.join() === "zeus,asteria", heard);
   ws.send("forget"); await wait(200); await liv({ do: "hello" }); l = await log(); is("after forget, the phone's key is checked with Google again", l.some((x) => x.google), l);
+  /* speech in two pieces, for a frame that can play them */
+  ws.send("parts"); await wait(200); await log(); ws.got.length = 0; a = await typed("How much snow?"); await wait(300); l = (await log()).filter((x) => /aura/.test(x.ai)).map((x) => x.head);
+  is("the first sentence is spoken first, then the rest", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,answer,sound,5000,sound,5000" && ws.got[2].more === true && !ws.got[4].more && l.length === 2 && /still snowing\.$/.test(l[0]) && l[1] === "The base is 41 inches." && l.join(" ") === a.answer, [ws.got, l]);
+  await mode("search"); ws.got.length = 0; a = await typed("When is the game?"); await wait(300); l = (await log()).filter((x) => /aura/.test(x.ai)).map((x) => x.head);
+  is("words from before a search are never spoken", a.answer === "The game is at seven tonight." && ws.got.filter((x) => x.type === "sound").length === 1 && l.at(-1) === a.answer, [a, l]);
+  await mode("mute"); ws.got.length = 0; await typed("x"); await wait(300); is("without speech the frame is told, once", ws.got.filter((x) => x.type === "silent").length === 1 && !ws.got.some((x) => x.type === "sound"), ws.got); await mode("");
+  {
+    const { firstSentence: f } = await import("../src/claude.js");
+    const got = [f("Mt. Bachelor got six inches. The"), f("It starts at 3.5 miles or 5 p.m. today. Go"), f("Short. But this one is not. Ok"), f("Not finished"), f("Ten minutes, starting now.\n[timer: 600 Pasta]"), f("[scene: x] a sentence here. b")];
+    is("the first sentence is found", got.join("|") === "Mt. Bachelor got six inches.|It starts at 3.5 miles or 5 p.m. today.|Short. But this one is not.||Ten minutes, starting now.|", got);
+  }
   /* Mogul: animations and timers only go to a frame that knows them */
   const pick = () => ws.got.find((x) => x.type === "answer"), system = async () => (await log()).find((x) => x.claude).claude.system;
   await mode("scene"); await log(); ws.got.length = 0; a = await typed("Weather?"); await wait(200);

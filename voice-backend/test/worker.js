@@ -17,7 +17,7 @@ globalThis.fetch = async (input, init) => {
   if (u.hostname === "api.anthropic.com") {
     const b = await q.json(); log.push({ claude: b, beta: q.headers.get("anthropic-beta") });
     if (mode === "badkey") return J({ type: "error", error: { type: "authentication_error", message: "no" } }, 401);
-    const M = (content, stop_reason = "end_turn") => J({ id: "msg_1", type: "message", role: "assistant", model: b.model, content, stop_reason, usage: { input_tokens: 1, output_tokens: 1 } });
+    const M = (content, stop_reason = "end_turn") => sse({ id: "msg_1", type: "message", role: "assistant", model: b.model, content, stop_reason, usage: { input_tokens: 1, output_tokens: 1 } });
     if (mode === "refusal") return M([], "refusal");
     if (mode === "scene") return M([{ type: "text", text: "Snowing, obviously. I had a hand in it.\n[scene: weather bend]" }]);
     if (mode === "peak") return M([{ type: "text", text: "Cold up there.\n[scene: weather bachelor]" }]);
@@ -30,6 +30,20 @@ globalThis.fetch = async (input, init) => {
   }
   return real(input, init);
 };
+/* the answer as Claude sends it: a few letters at a time */
+function sse(msg) {
+  const out = new TransformStream(), w = out.writable.getWriter(), say = (x) => w.write(new TextEncoder().encode(`event: ${x.type}\ndata: ${JSON.stringify(x)}\n\n`));
+  (async () => {
+    await say({ type: "message_start", message: { ...msg, content: [], stop_reason: null } });
+    for (const [index, b] of msg.content.entries()) {
+      await say({ type: "content_block_start", index, content_block: b.type === "text" ? { type: "text", text: "" } : b });
+      if (b.type === "text") for (const text of b.text.match(/[\s\S]{1,7}/g)) await say({ type: "content_block_delta", index, delta: { type: "text_delta", text } });
+      await say({ type: "content_block_stop", index });
+    }
+    await say({ type: "message_delta", delta: { stop_reason: msg.stop_reason, stop_sequence: null }, usage: { output_tokens: 1 } }); await say({ type: "message_stop" }); await w.close();
+  })();
+  return new Response(out.readable, { headers: { "content-type": "text/event-stream" } });
+}
 const AI = { async run(model, x) {
   log.push({ ai: model, speaker: x.speaker, chars: (x.text || x.audio).length, head: x.audio ? atob(x.audio.slice(0, 8)) : x.text });
   if (model.includes("whisper")) return { text: mode === "quiet" ? " " : " How much snow did Bachelor get? " };

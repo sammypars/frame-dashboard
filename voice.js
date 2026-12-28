@@ -2,7 +2,7 @@
 /* The frame's side of the voice assistant: shows Claude's answer and plays it out loud.
    Questions come from the phone page and go through a private backend (voice-backend). */
 let vws = null, vTimer, vMisses = 0, vPing, vHeard = 0;
-const VO = { id: "", closed: "", hide: 0, sound: false, url: "" }, player = new Audio();
+const VO = { id: "", closed: "", hide: 0, sound: false, url: "", line: [], on: false, more: false }, player = new Audio();
 
 function vConnect() {
   clearTimeout(vTimer); const l = remoteLink();
@@ -10,7 +10,7 @@ function vConnect() {
   let ws; try { ws = new WebSocket(CONFIG.voiceUrl.replace(/^http/, "ws") + "/frame", ["frame", "key." + l.key]); } catch (e) { console.warn("voice: " + e.message); return; }
   vws = ws; ws.binaryType = "arraybuffer";
   ws.onopen = () => {
-    vMisses = 0; vHeard = Date.now(); ws.send("remote"); if (CONFIG.mogul && store.get("mogul", true)) ws.send("mogul"); /* he can do animations and timers */
+    vMisses = 0; vHeard = Date.now(); ws.send("remote"); ws.send("parts"); if (CONFIG.mogul && store.get("mogul", true)) ws.send("mogul"); /* he can do animations and timers */
     /* a dead Wi-Fi connection can look open, so check that something answers */
     clearInterval(vPing); vPing = setInterval(() => { if (Date.now() - vHeard > 75000) ws.close(); else if (ws.readyState === 1) ws.send("ping"); }, 25000);
   };
@@ -28,8 +28,8 @@ function vTake(m) {
   if (m.type === "thinking") { if (vMogul(() => Mogul.think(m.question, m.mood || ""), 90)) return; vShow(m.question ? "Thinking" : "Working out what you said", m.question, "", 90); }
   else if (m.type === "answer") { VO.last = m; if (vMogul(() => Mogul.answer(m), 60)) return; vShow("Mogul", m.question, m.text, 60); }
   else if (m.type === "error") { if (vMogul(() => Mogul.answer(m), 12)) return; vShow("Sorry", "", m.text, 12); }
-  else if (m.type === "sound") { VO.sound = true; VO.fx = m.fx; }
-  else if (m.type === "silent") Mogul.doneTalking();
+  else if (m.type === "sound") { VO.sound = true; VO.fx = m.fx; VO.more = !!m.more; }
+  else if (m.type === "silent") { VO.more = false; if (!VO.on) vSaid(); } /* no speech, or no more of it */
 }
 /* an answer is up: in Mogul's bubble, as an animation, or on the big page */
 const vOpen = () => !$("ans").hidden || Mogul.open;
@@ -43,17 +43,29 @@ function vShow(head, question, text, seconds) {
   $("anstext").parentElement.scrollTop = 0; $("ansplay").hidden = true; wake(); vHideIn(seconds);
 }
 function vHideIn(s) { clearTimeout(VO.hide); VO.hide = setTimeout(vClose, s * 1000); }
-function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; VO.turn = (VO.turn || 0) + 1; }
+function vQuiet() { player.pause(); player.removeAttribute("src"); if (VO.url) URL.revokeObjectURL(VO.url); VO.url = ""; VO.sound = false; VO.over = false; VO.line = []; VO.on = VO.more = false; VO.turn = (VO.turn || 0) + 1; }
 function vClose() { VO.closed = VO.id; clearTimeout(VO.hide); vQuiet(); $("ans").hidden = true; Mogul.close(); }
 
-async function vPlay(buf) {
+/* An answer can come as two pieces of sound: the first sentence, then the rest. They play one after the other. */
+function vPlay(buf) {
   const sample = VO.sound === "sample"; if (!VO.sound || (!sample && !vOpen())) return; VO.sound = false;
-  const turn = VO.turn, sound = await voiceFx(buf, VO.fx); if (turn !== VO.turn) return; /* closed, or something newer came */
-  VO.url = URL.createObjectURL(sound); player.src = VO.url; if (!sample) vHideIn(180);
-  player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "NotAllowedError") { if (Mogul.open && VO.last) { Mogul.leave(); vShow("Mogul", VO.last.question, VO.last.text, 60); } $("ansplay").hidden = false; } vHideIn(60); });
+  VO.line.push({ sample, sound: voiceFx(buf, VO.fx) }); if (!VO.on) vNext();
 }
-player.onended = () => { Mogul.doneTalking(); if (vOpen()) { VO.over = true; vHideIn(CONFIG.answerSeconds); } };
-player.onerror = () => { if (VO.url && vOpen()) vHideIn(60); };
+async function vNext() {
+  VO.on = true; const turn = VO.turn, { sample, sound } = VO.line.shift(), blob = await sound; if (turn !== VO.turn) return; /* closed, or something newer came */
+  if (VO.url) URL.revokeObjectURL(VO.url);
+  VO.url = URL.createObjectURL(blob); player.src = VO.url; if (!sample) vHideIn(180);
+  player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "AbortError") return; if (e.name === "NotAllowedError") { if (Mogul.open && VO.last) { Mogul.leave(); vShow("Mogul", VO.last.question, VO.last.text, 60); } $("ansplay").hidden = false; } vHideIn(60); });
+}
+/* a piece is over: play the next one, wait a little for it, or finish */
+function vDone() {
+  VO.on = false; if (VO.line.length) { vNext(); return; }
+  if (VO.more && vOpen()) { vHideIn(15); return; }
+  vSaid();
+}
+function vSaid() { Mogul.doneTalking(); if (VO.url && vOpen()) { VO.over = true; vHideIn(CONFIG.answerSeconds); } }
+player.onended = vDone;
+player.onerror = () => { if (!VO.url || !vOpen()) return; if (VO.line.length || VO.more) vDone(); else vHideIn(60); };
 $("ansx").onclick = vClose;
 $("ansplay").onclick = () => { $("ansplay").hidden = true; player.play().catch(() => {}); };
 
