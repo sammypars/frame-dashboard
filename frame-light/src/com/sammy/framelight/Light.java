@@ -29,6 +29,7 @@ public class Light extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) { return START_STICKY; }
 
     @Override public void onCreate() {
+        Log.i(TAG, "started, light is " + read());
         heard = SystemClock.elapsedRealtime();
         startForeground(1, new Notification.Builder(this).setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("Frame Light").setContentText("Turns the screen's light off at night").setPriority(Notification.PRIORITY_MIN).build());
