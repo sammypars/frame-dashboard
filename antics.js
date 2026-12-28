@@ -80,10 +80,12 @@ const ANTICS = (K) => {
   function pile(k, to, ms) { level[k] = Math.min(1, to); const d = bank(k); d.style.transition = `transform ${ms}ms linear`; d.style.transform = `scaleY(${level[k]})`; }
   let stop;
   /* a shower: a few flakes or leaves for a minute or so, while the piles grow */
+  /* the flakes move 20 times a second, all at the same moment (so times are in whole twentieths). On the frame that takes 14% of
+     the processor, and 36% when they move smoothly */
   function shower(ms = 120000, by = .34) {
     if (winter()) Ledges.fall(ms, by / 2);
     if (CONFIG.snowflakes <= 0) return; clearTimeout(stop); const f = $("mfall"), fall = season() === "fall";
-    if (f.dataset.of !== season() || !f.firstChild) f.innerHTML = Array.from({ length: CONFIG.snowflakes }, (_, i) => { const t = (fall ? 9 : 8) + (i * 37 % 10) / 2, w = fall ? 14 : 6 + i * 5 % 6; return `<i style="left:${Math.round((i + .3 + Math.random() * .5) * 1280 / CONFIG.snowflakes)}px;width:${w}px;height:${fall ? 9 : w}px;background:${fall ? LEAF[i % 4] : "#EAF2F5"};--dx:${Math.round(Math.random() * 120 - 60)}px;animation-duration:${t}s;animation-delay:${(i * 1.3 % 5).toFixed(1)}s"></i>`; }).join("");
+    if (f.dataset.of !== season() || !f.firstChild) f.innerHTML = Array.from({ length: CONFIG.snowflakes }, (_, i) => { const t = (fall ? 9 : 8) + (i * 37 % 10) / 2, w = fall ? 14 : 6 + i * 5 % 6; return `<i style="left:${Math.round((i + .3 + Math.random() * .5) * 1280 / CONFIG.snowflakes)}px;width:${w}px;height:${fall ? 9 : w}px;background:${fall ? LEAF[i % 4] : "#EAF2F5"};--dx:${Math.round(Math.random() * 120 - 60)}px;animation-duration:${t}s;animation-timing-function:steps(${t * 20});animation-delay:${(i * 1.3 % 5).toFixed(1)}s"></i>`; }).join("");
     ["l", "r"].forEach((k) => pile(k, level[k] + by, ms)); f.dataset.of = season(); stop = setTimeout(() => { f.innerHTML = ""; }, ms + 3000);
   }
   const wet = () => winter() || season() === "fall";
@@ -106,7 +108,7 @@ const ANTICS = (K) => {
   /* ---------- building ---------- */
   const MAN = `<svg viewBox="0 0 80 108" aria-hidden="true"><g class="s1"><circle cx="40" cy="82" r="27" fill="#EAF2F5"/><path d="M15 92a27 27 0 0 0 50 0q-25 12-50 0z" fill="#C3D8E2"/></g><g class="s2"><circle cx="40" cy="46" r="19" fill="#EAF2F5"/><path d="M22 44L6 32M58 44L74 30M8 38L4 40M72 36l6-1" stroke="#7A5234" stroke-width="3" stroke-linecap="round"/><circle cx="40" cy="42" r="2.200" fill="#0A1014"/><circle cx="40" cy="51" r="2.200" fill="#0A1014"/></g><g class="s3"><circle cx="40" cy="21" r="14" fill="#EAF2F5"/><circle cx="35" cy="19" r="2" fill="#0A1014"/><circle cx="45" cy="19" r="2" fill="#0A1014"/><path d="M40 23l14 3-14 2z" fill="#E88A4C"/><path d="M27 12h26v-4H48V-5H32V8H27z" fill="#22303A"/><path d="M32 3h16v4H32z" fill="#E88A4C"/><path d="M28 33q12 6 24 0" stroke="#A8432B" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>`;
   function man(k, x) {
-    const dir = k === "l" ? 1 : -1, at = x + dir * 62; let d; const show = (n) => () => { d = d || K.item("man", x, 76, MAN, 15); d.classList.add("s" + n); };
+    const dir = k === "l" ? 1 : -1, at = x + dir * 62; let d; const show = (n) => () => { d = d || K.item("man", x, 58, MAN, 15); d.classList.add("s" + n); };
     return [wait("scoop", 1500, "I have a vision.", { face: -dir }), wait("scoop", 900, "", { face: -dir, do: show(1) }), { x: at + dir * 70, y: F, ms: 700, pose: "walk" }, { x: at, y: F, ms: 1300, pose: "push", do: (ms) => ball(at + dir * 26, x, ms) },
       { x: at, y: F, ms: 500, pose: "hop", face: -dir, do: show(2) }, wait("still", 900, "Steady…", { face: -dir }), wait("jacks", 700, "", { face: -dir, do: show(3) }), wait("wave", 1500, "", { face: -dir }), end(L.snowman, dir)];
   }
