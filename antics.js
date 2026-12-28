@@ -77,7 +77,7 @@ const ANTICS = (K) => {
   const hills = (w) => (season() === "fall" ? Array.from({ length: Math.round(w / 9) }, (_, i) => { const k = (i * 9 + 6) / w, h = 26 * Math.sin(Math.PI * k), x = i * 9 + 6; return [0, .5, 1].map((q, n) => `<ellipse cx="${x + n * 3}" cy="${(38 - h * q).toFixed(1)}" rx="8" ry="4.500" transform="rotate(${(i * 47 + n * 60) % 180} ${x + n * 3} ${(38 - h * q).toFixed(1)})" fill="${LEAF[(i + n) % 4]}"/>`).join(""); }).join("")
     : `<path d="M0 40Q${w * .12} 20 ${w * .28} 14T${w * .55} 9T${w * .8} 15T${w} 40z" fill="#DCE9EF"/><path d="M0 40Q${w * .2} 28 ${w * .4} 25T${w * .75} 27T${w} 40z" fill="#C3D8E2"/>`);
   function bank(k) { let d = $("mbank").querySelector("." + k); if (!d) { d = document.createElement("div"); d.className = "bank " + k; d.style.left = BANK[k].x + "px"; d.style.width = BANK[k].w + "px"; d.innerHTML = `<svg width="${BANK[k].w}" height="40" viewBox="0 0 ${BANK[k].w} 40" aria-hidden="true">${hills(BANK[k].w)}</svg>`; $("mbank").appendChild(d); void d.offsetWidth; } return d; }
-  function pile(k, to, ms) { level[k] = Math.min(1, to); const d = bank(k); d.style.transition = `transform ${ms}ms linear`; d.style.transform = `scaleY(${level[k]})`; }
+  function pile(k, to, ms) { level[k] = Math.min(1, to); const d = bank(k); d.style.transition = `transform ${ms}ms ${ms > 9000 ? `steps(${Math.round(ms / 2000)})` : "linear"}`; d.style.transform = `scaleY(${level[k]})`; }
   let stop;
   /* a shower: a few flakes or leaves for a minute or so, while the piles grow */
   /* the flakes move 20 times a second, all at the same moment (so times are in whole twentieths). On the frame that takes 14% of
