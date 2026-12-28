@@ -3,17 +3,47 @@
 #mogul{position:absolute;left:-42px;top:-96px;width:84px;height:98px;cursor:pointer}
 #mogul>div,#mogul .mg{width:100%;height:100%}
 #mbub{position:absolute;padding:14px 22px;border-radius:24px 24px 24px 6px;background:var(--ink);color:var(--bg);font-size:27px;line-height:1.28;text-align:left;transform-origin:0 100%;animation:scPop .28s ease-out;overflow-wrap:anywhere}
-#mbub.long{font-size:22px}#mbub.sm{padding:10px 18px;font-size:21px}#mbub.q{background:var(--surf);color:var(--ink);font-size:23px}
+#mbub.sm{padding:10px 18px;font-size:21px}
 #mtimer{position:absolute;right:44px;top:740px;height:48px;padding:0 22px;border-radius:24px;background:var(--surf);font-size:20px;font-weight:500}#mtimer b{font-weight:500;color:var(--ice);margin-left:10px}
 
 /* what he leaves behind */
-.mess{position:absolute;top:748px;width:80px;height:48px;pointer-events:none;transition:opacity 2s;transform-origin:50% 100%}.mess svg{display:block;overflow:visible;width:100%;height:100%}.mess.gone{opacity:0}
+.it{position:absolute;bottom:4px;pointer-events:none;transition:opacity 2s;transform-origin:50% 100%}.it svg{display:block;overflow:visible;width:100%;height:auto}.it.gone{opacity:0}
+.it.grow{animation:mgGrow 3s ease-out}.it.heap{animation:mgGrow .5s ease-out}.it.burst{animation:mgBurst .9s ease-out}.it.print{animation:scFade .5s}
+.it.man .s1,.it.man .s2,.it.man .s3{opacity:0;transition:opacity .25s,transform .25s;transform:translateY(-14px)}.it.man.s1 .s1,.it.man.s2 .s2,.it.man.s3 .s3{opacity:1;transform:none}
+#mbank .bank{position:absolute;bottom:0;height:40px;pointer-events:none;transform:scaleY(0);transform-origin:50% 100%}#mbank svg{display:block}
+#mfall i{position:absolute;top:0;border-radius:50%;opacity:.75;pointer-events:none;will-change:transform;animation:scFall linear infinite backwards}
+@keyframes mgGrow{from{transform:scale(.6,0)}}
+@keyframes mgBurst{0%{transform:none}30%{transform:scale(1.5,1.5) translateY(-16px)}100%{transform:scale(1.35,.6)}}
+/* the answer's bubble. mogul.js moves it along with him */
+#mans{position:absolute;left:0;top:0;z-index:1;max-width:520px;padding:14px 22px;border-radius:24px 24px 24px 6px;background:var(--ink);color:var(--bg);font-size:27px;line-height:1.28;text-align:left;overflow-wrap:anywhere}#mans.flip{border-radius:24px 24px 6px 24px}
+#mans.long{font-size:22px}#mans.q{background:var(--surf);color:var(--ink);font-size:23px}
 .mess.pee{animation:mgPuddle 3.4s ease-out}.mess.poop{animation:mgPlop .5s ease-out}.mess .steam{opacity:0;animation:mgSteam 2s ease-in-out 8}
 @keyframes mgPuddle{from{transform:scale(0)}}
 @keyframes mgPlop{from{transform:translateY(-22px) scale(.5)}60%{transform:scale(1.2,.75)}}
 @keyframes mgSteam{from{opacity:0;transform:translateY(8px)}50%{opacity:.8}to{opacity:0;transform:translateY(-6px)}}
 
 /* poses */
+.mg .shov,.mg .rak,.mg .mop,.mg .bag,.mg .can,.mg .skis,.mg .brd{display:none}.mg.p-shovel .shov,.mg.p-rake .rak,.mg.p-mop .mop,.mg.p-bag .bag,.mg.p-can .can,.mg.p-skis .skis,.mg.p-board .brd,.mg.p-can .can .spl{display:inline}
+.mg.plow .lL{animation:mgLeg .52s ease-in-out infinite}.mg.plow .lR{animation:mgLeg .52s ease-in-out -.26s infinite}.mg.plow .bd{animation:mgBob .26s ease-in-out infinite alternate}
+.mg.plow .aL,.mg.scrub .aL{transform:translate(46px,-4px) rotate(-70deg)}.mg.plow .aR,.mg.scrub .aR,.mg.p-can .aR{transform:rotate(-30deg)}
+.mg.scrub .mop{animation:mgMop .3s ease-in-out infinite alternate}.mg.scrub .bd{animation:mgWiggle .6s ease-in-out infinite}
+.mg.scoop .bd{animation:mgDig .5s ease-in-out infinite alternate}.mg.scoop .aL,.mg.scoop .aR{animation:mgDigA .25s ease-in-out infinite alternate}
+.mg.jacks .aL{animation:mgJackL .32s ease-in-out infinite alternate}.mg.jacks .aR{animation:mgJackR .32s ease-in-out infinite alternate}.mg.jacks svg{animation:mgHopUp .32s ease-in-out infinite alternate}.mg.jacks .lL{animation:mgSideL .32s ease-in-out infinite alternate}.mg.jacks .lR{animation:mgSideR .32s ease-in-out infinite alternate}
+.mg.dance svg{animation:mgGroove .9s ease-in-out infinite}.mg.dance .aL{animation:mgJackL .45s ease-in-out infinite alternate}.mg.dance .aR{animation:mgJackR .45s ease-in-out -.45s infinite alternate}.mg.dance .lR{animation:mgLeg .9s ease-in-out infinite}
+.mg.angel svg{transform:translateY(16px) scale(1.08,.72);transform-origin:50% 100%}.mg.angel .aL{animation:mgJackL .6s ease-in-out infinite alternate}.mg.angel .aR{animation:mgJackR .6s ease-in-out infinite alternate}.mg.angel .lL{animation:mgSideL .6s ease-in-out infinite alternate}.mg.angel .lR{animation:mgSideR .6s ease-in-out infinite alternate}
+.mg.ride .bd{transform:rotate(9deg)}.mg.ride .aL{transform:rotate(40deg)}.mg.ride .aR{transform:rotate(-40deg)}.mg.ride .lL,.mg.ride .lR{transform:translateY(-3px)}.mg.p-board .aL{transform:rotate(80deg)}.mg.p-board .aR{transform:rotate(-80deg)}
+/* talking or thinking on top of whatever he's doing */
+.mg.yap .fc .talk{display:inline;transform-origin:60px 95px;animation:mgTalk .34s ease-in-out infinite alternate}.mg.yap .fc .smile,.mg.yap .fc .frown,.mg.yap .fc .flat,.mg.yap .fc .oh{display:none}
+.mg.hmm .dots{display:inline}.mg.hmm .dots circle{animation:mgDot 1.2s ease-in-out infinite}.mg.hmm .dots circle:nth-child(2){animation-delay:.2s}.mg.hmm .dots circle:nth-child(3){animation-delay:.4s}
+@keyframes mgMop{from{transform:translateX(-9px)}to{transform:translateX(9px)}}
+@keyframes mgDig{from{transform:scale(1.03,.94) rotate(3deg)}to{transform:scale(1.07,.86) rotate(6deg)}}
+@keyframes mgDigA{from{transform:rotate(-24deg)}to{transform:rotate(10deg)}}
+@keyframes mgJackL{from{transform:rotate(8deg)}to{transform:rotate(128deg)}}
+@keyframes mgJackR{from{transform:rotate(-8deg)}to{transform:rotate(-128deg)}}
+@keyframes mgHopUp{from{transform:none}to{transform:translateY(-12px)}}
+@keyframes mgSideL{from{transform:none}to{transform:rotate(24deg)}}
+@keyframes mgSideR{from{transform:none}to{transform:rotate(-24deg)}}
+@keyframes mgGroove{0%,100%{transform:translateX(-7px) rotate(-6deg)}50%{transform:translateX(7px) rotate(6deg)}}
 .mg .strm,.mg .spl,.mg .sweat{display:none}.mg.pee .strm,.mg.relief .strm,.mg.pee .spl,.mg.relief .spl,.mg.hold .sweat{display:inline}
 .mg .strm{transform-origin:98px 102px;animation:mgStream .22s ease-in-out infinite alternate}.mg .spl circle{animation:mgSplash .4s ease-out infinite}.mg .spl circle:nth-child(2){animation-delay:-.13s}.mg .spl circle:nth-child(3){animation-delay:-.27s}
 .mg.strut .lL{animation:mgLeg .7s ease-in-out infinite}.mg.strut .lR{animation:mgLeg .7s ease-in-out -.35s infinite}
@@ -25,7 +55,7 @@
 .mg.blast .aL{animation:mgFlapL .18s ease-in-out infinite alternate}.mg.blast .aR{animation:mgFlapR .18s ease-in-out infinite alternate}.mg.blast .lL{transform:rotate(26deg)}.mg.blast .lR{transform:rotate(-26deg)}.mg.blast .bd{animation:mgWiggle .16s linear infinite}
 .mg.spin svg{animation:mgSpin .75s linear 2;transform-origin:50% 60%}
 .mg.splat svg{transform-origin:50% 100%;animation:mgSplat 1.3s ease-out}.mg.splat .open,.mg.splat .smile,.mg.splat .lids,.mg.splat .brow{display:none}.mg.splat .shut,.mg.splat .flat{display:inline}.mg.splat .frown{display:none}
-.mess.wide svg{height:auto}.mess.wide{height:48px}.mess .ltr{animation:mgInk .35s ease-out backwards}.mess.wide:has(.ltr){animation:scFade .4s}
+.mess .ltr{animation:mgInk .35s ease-out backwards}.mess.wide:has(.ltr){animation:scFade .4s}
 .jet{position:absolute;bottom:4px;width:26px;border-radius:13px 13px 6px 6px;background:#FFD84A;transform:scaleY(0);transform-origin:50% 100%;pointer-events:none}.jet i{position:absolute;top:6px;bottom:0;width:4px;left:6px;background:#FFF2B0;border-radius:2px;animation:mgJet .12s linear infinite alternate}.jet i+i{left:15px;animation-delay:-.06s}
 @keyframes mgStream{from{transform:scale(1,1)}to{transform:scale(.9,1.03)}}
 @keyframes mgSplash{from{transform:none;opacity:1}to{transform:translateY(-13px) scale(.4);opacity:0}}
@@ -116,4 +146,4 @@
 @keyframes scFall{from{transform:translate3d(0,-60px,0)}to{transform:translate3d(var(--dx,-40px),860px,0)}}
 @keyframes scSpin{to{transform:rotate(360deg)}}
 @keyframes scHop{0%,100%{transform:none}50%{transform:translateY(var(--arc,-60px))}}
-@media (prefers-reduced-motion:reduce){.mg *,#mbub,#scene,#scene *{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.mg *,#mfall i,#mbub,#scene,#scene *{animation:none!important}}

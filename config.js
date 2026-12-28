@@ -59,9 +59,10 @@ const CONFIG = {
   answerSeconds: 3,     // how long an answer stays up after Claude finishes talking
   mogul: true,          // the little assistant on every page. He can also be turned off in Settings on the frame
   season: "auto",       // what he's made of and wears: auto follows the date, or "winter", "spring", "summer", "fall"
-  mogulRests: 60,       // about how many seconds he sits still between walks
+  mogulRests: 10,       // about how many seconds he rests between things to do
   mogulSleeps: [22, 7], // asleep from 10 PM to 7 AM
   mogulBreaks: 30,      // at least this many minutes between bathroom breaks. 0 = never
+  snowflakes: 8,        // how many fall while snow or leaves come down on the pages. Fewer is easier on the frame, 0 = none
   flakes: 10,           // snowflakes or raindrops in the animations. Fewer is easier on the frame
   voice: "asteria",     // who reads the answers, until one is picked on the phone
   voices: {             // the same names are in voice-backend/src/voices.js. fx = an effect from voice-fx.js
