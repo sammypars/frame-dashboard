@@ -4,7 +4,7 @@
    d is a day, s and e are local times, more is the coach's extra lines, own = on your own. */
 const T = { data: store.get("training", null), view: "" };
 /* While a Winter League season is on, the page opens on it.
-   T.data.league = { name, week, weeks, weekEnds, ends, team, teamWeek: { points, meters, pointsPlace, metersPlace }, me: { weekMeters, meters, points },
+   T.data.league = { name, week, weeks, weekEnds, ends, me: { weekMeters, meters, metersPlace, points }, behind: { name } for whoever is right behind you in season meters,
      overall: [{ place, name, color, score, me }], weekTeams: [{ place, name, color, earns, points, pointsPlace, pointsEarn, meters, metersPlace, metersEarn, me }],
      byPoints: [{ place, name, team, value, me }], byMeters: the same }
    weekTeams has every team, with the standings points it would get if the week ended now. The other lists are the top three, plus your own row when it is lower. */
@@ -14,18 +14,20 @@ const trainSeg = () => (leagueOn() ? `<div class="seg" role="group" aria-label="
 const nth = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
 const meters = (m) => Math.round(m).toLocaleString("en-US"), pts = (p) => (Math.round(p * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 });
 function drawLeague() {
-  const g = T.data.league, w = g.teamWeek, left = Math.round((D(g.weekEnds) - D(today())) / 864e5);
+  const g = T.data.league, left = Math.round((D(g.weekEnds) - D(today())) / 864e5);
   const big = (v, unit, note) => `<div><b>${v}</b><span>${unit}</span><small>${note}</small></div>`;
   const who = (x) => `<b>${x.place}</b>${x.color ? `<i style="background:${esc(x.color)}"></i>` : ""}<div class="ln"><div class="ell">${esc(x.name)}</div>${x.team ? `<small class="ell">${esc(x.team)}</small>` : ""}</div>`;
   const row = (x, val, c = "") => `<div class="lrow${c}${x.me ? " me" : ""}">${who(x)}${val}</div>`;
   const cell = (v, place, earn) => `<div class="lc">${v}<small>${place ? `${nth(place)}, +${earn}` : "none yet"}</small></div>`;
-  const people = (title, l, f) => `<h2>${title}<span>season</span></h2>${l.map((x) => row(x, `<div class="lv">${f(x.value)}</div>`, " sm")).join("")}`;
+  /* second, first, third, like a real podium, each with its distance from you */
+  const mine = g.me.meters, podium = [1, 0, 2].map((i) => g.byMeters[i]).filter(Boolean).map((x) => { const gap = Math.round(x.value) - Math.round(mine); return `<div class="p${Math.min(3, x.place)}${x.me ? " me" : ""}"><strong class="ell">${esc(x.name)}</strong><em>${meters(x.value)}</em><small>${x.me ? "You" : gap ? `${meters(Math.abs(gap))} ${gap > 0 ? "ahead" : "behind"}` : "Tied with you"}</small><i>${x.place}</i></div>`; }).join("");
+  const spot = g.me.metersPlace, chase = `You’re ${nth(spot)}${g.behind ? `, ${esc(g.behind.name)} is behind you` : ""}`;
   $("training").innerHTML = `<div class="row"><div><h1 class="title">${esc(g.name)}</h1><div class="mut" style="font-size:18px;line-height:24px">Week ${g.week} of ${g.weeks}, ${left > 1 ? `${left} days left` : left === 1 ? "ends tomorrow" : "ends today"}</div></div>${trainSeg()}</div>
-<div class="ltop"><section><h2>${esc(g.team)} this week</h2><div>${big(pts(w.points), "points", `${nth(w.pointsPlace)} in points`)}${big(meters(w.meters), "meters", `${nth(w.metersPlace)} in meters`)}</div></section>
+<div class="ltop"><section class="pod"><h2>Season meters<span>${chase}</span></h2><div>${podium}</div></section>
 <section><h2>You</h2><div>${big(meters(g.me.weekMeters), "meters", "This week")}${big(meters(g.me.meters), "meters", "Season")}${big(pts(g.me.points), "points", "Season")}</div></section></div>
 <div class="lists"><section><h2>Teams overall</h2>${g.overall.map((x) => row(x, `<div class="lv">${pts(x.score)}</div>`)).join("")}</section>
 <section class="lweek"><h2>Teams this week<span>Points</span><span>Meters</span><span>Earns</span></h2>${g.weekTeams.map((x) => row(x, cell(pts(x.points), x.pointsPlace, x.pointsEarn) + cell(meters(x.meters), x.metersPlace, x.metersEarn) + `<div class="lv">+${pts(x.earns)}</div>`, " sm")).join("")}</section>
-<section>${people("Individual points", g.byPoints, pts)}<div style="height:12px"></div>${people("Individual meters", g.byMeters, meters)}</section></div>`;
+<section><h2>Individual points<span>season</span></h2>${g.byPoints.map((x) => row(x, `<div class="lv">${pts(x.value)}</div>`)).join("")}</section></div>`;
 }
 const race = (s, tenths) => { const m = Math.floor(s / 60), x = s - m * 60; return `${m}:${(tenths ? x.toFixed(1) : String(Math.round(x))).padStart(tenths ? 4 : 2, "0")}`; };
 /* "2k+18-20" means that many seconds slower than your 2k split */
