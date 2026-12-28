@@ -80,35 +80,59 @@ $("volume").onchange = async () => { const volume = +$("volume").value; volNext 
 async function sample(voice) { try { if (!(await live({ do: "sample", voice }, true))) toast("The frame isn’t connected, so you can’t hear it now.", true); } catch (e) { toast(e.name === "AbortError" ? "That took too long. Try again." : e.message, true); } }
 /* ---------- Claude's voice: try them on the phone, and keep the ones you like ---------- */
 let favorites = [], kind = "women", hearing = "", hearN = 0, triesNow = ""; const ear = new Audio(), clips = {};
-const HUSH = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
 function drawVoices() {
   const mine = Object.keys(VOICES).filter((k) => favorites.includes(k) || k === choices.voice); /* the one in use is always there */
   CHOICES.voice = mine.map((k) => [k, VOICES[k].name, VOICES[k].about]);
   $("voicenote").textContent = favorites.length ? "Tap one to use it. It says hello on the frame." : "Find some you like, and they show up here.";
   if ($("try").hidden) return;
   seg($("kinds"), Object.entries(KINDS), kind);
-  const rows = Object.entries(VOICES).filter(([, x]) => x.kind === kind).map(([k, x]) => { const on = favorites.includes(k); return `<div class="li"><button type="button" class="hear${hearing === k ? " on" : ""}" data-hear="${k}" aria-label="${hearing === k ? "Stop" : "Play"} ${x.name}, ${esc(x.about)}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="${hearing === k ? "M5 5h10v10H5z" : "M6 3.5v13l11-6.5z"}"/></svg><span>${x.name}<small>${esc(x.about)}</small></span></button><button type="button" class="heart" data-fav="${k}" aria-pressed="${on}" aria-label="Keep ${x.name}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.1-8.5 11.1z"/></svg></button></div>`; }).join("");
+  const rows = Object.entries(VOICES).filter(([, x]) => x.kind === kind).map(([k, x]) => { const on = favorites.includes(k); return `<div class="li"><button type="button" class="hear${hearing === k ? " on" : ""}" data-hear="${k}" aria-label="${hearing === k ? "Stop" : "Play"} ${x.name}, ${esc(x.about)}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="${hearing === k ? "M5 5h10v10H5z" : "M6 3.5v13l11-6.5z"}"/></svg><span>${x.name}<small>${hearing === k && loaded !== k ? "Getting the voice" : esc(x.about)}</small></span></button><button type="button" class="heart" data-fav="${k}" aria-pressed="${on}" aria-label="Keep ${x.name}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.1-8.5 11.1z"/></svg></button></div>`; }).join("");
   if (rows !== triesNow) $("tries").innerHTML = triesNow = rows; /* redrawing under a finger would lose the tap */
 }
-function hush() { hearN++; ear.pause(); hearing = ""; drawVoices(); }
+/* iPhones only allow sound that a tap starts, and the voice arrives a moment after the tap. A sound mixer that is
+   switched on during the tap stays allowed, so the voice plays through that. The plain player is the backup. */
+let mixer = null, noMixer = false, playing = null, loaded = "";
+const ios = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }; /* playback = also when the iPhone is on silent */
+function openMixer() {
+  ios("playback"); const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  if (!mixer || mixer.state === "closed") mixer = new AC();
+  mixer.resume().catch(() => {});
+  const b = mixer.createBufferSource(); b.buffer = mixer.createBuffer(1, 1, 22050); b.connect(mixer.destination); b.start();
+}
+function hush() {
+  hearN++; if (playing) { playing.onended = null; try { playing.stop(); } catch (e) {} playing = null; }
+  ear.pause(); hearing = ""; loaded = ""; ios("auto"); drawVoices(); /* auto lets Hold to ask use the microphone again */
+}
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("took too long")), ms))]);
+async function play(clip, n) {
+  try {
+    if (!mixer || noMixer) throw new Error("no mixer"); /* no waiting here, so the next tap still counts for the plain player */
+    const sound = await within(mixer.decodeAudioData(await clip.arrayBuffer()), 5000);
+    if (mixer.state !== "running") await within(mixer.resume(), 1500);
+    if (n !== hearN) return;
+    playing = mixer.createBufferSource(); playing.buffer = sound; playing.connect(mixer.destination); playing.onended = () => { if (n === hearN) hush(); }; playing.start();
+  } catch (e) {
+    console.warn("voice: " + (e.message || e)); if (n !== hearN) return; noMixer = true;
+    if (ear.src.startsWith("blob:")) URL.revokeObjectURL(ear.src); ear.src = URL.createObjectURL(clip); await within(ear.play(), 4000);
+  }
+}
 async function hear(k) {
   if (hearing === k) { hush(); return; }
-  const n = ++hearN; hearing = k;
-  /* phones only allow sound that starts with the tap, so start with silence and swap in the voice when it's here */
-  if (clips[k]) ear.src = clips[k]; else ear.src = HUSH;
-  const started = ear.play().catch((e) => { if (clips[k] && n === hearN && e.name !== "AbortError") { toast("Couldn’t play that. Tap it again.", true); hush(); } }); drawVoices(); if (clips[k]) return;
+  hush(); const n = hearN; hearing = k; openMixer(); drawVoices();
   try {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 30000); let buf;
-    try {
-      const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify({ do: "sample", voice: k, here: true }), signal: c.signal });
-      if (!res.ok) { const j = await res.json().catch(() => ({})); throw Object.assign(new Error(j.error || "Couldn’t get that voice. Try again."), { plain: true }); }
-      buf = await res.arrayBuffer();
-    } finally { clearTimeout(t); }
-    clips[k] = URL.createObjectURL(await voiceFx(buf, VOICES[k].fx)); await started;
-    if (n === hearN) { ear.src = clips[k]; await ear.play(); }
-  } catch (e) { if (n !== hearN) return; hush(); toast(e.plain ? e.message : e.name === "NotAllowedError" ? "Tap it again to hear it." : "Couldn’t play that. Check your internet and try again.", true); }
+    if (!clips[k]) {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 30000); let buf;
+      try {
+        const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify({ do: "sample", voice: k, here: true }), signal: c.signal });
+        if (!res.ok) { const j = await res.json().catch(() => ({})); throw Object.assign(new Error(j.error || "Couldn’t get that voice. Try again."), { plain: true }); }
+        buf = await res.arrayBuffer();
+      } catch (e) { throw e.plain ? e : Object.assign(new Error("Couldn’t get that voice. Check your internet and try again."), { plain: true }); } finally { clearTimeout(t); }
+      clips[k] = await voiceFx(buf, VOICES[k].fx);
+    }
+    if (n !== hearN) return; loaded = k; drawVoices(); await play(clips[k], n);
+  } catch (e) { if (n !== hearN) return; hush(); toast(e.plain ? e.message : `Your phone wouldn’t play that (${e.name === "Error" ? e.message : e.name}). Tap it again.`, true); }
 }
-ear.onended = () => { if (ear.src !== HUSH) { hearing = ""; drawVoices(); } };
+ear.onended = () => { if (hearing) hush(); };
 /* favorites are kept by the voice backend, so they are the same on every phone */
 async function voiceAsk(body) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
