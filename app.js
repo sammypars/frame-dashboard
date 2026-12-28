@@ -153,14 +153,14 @@ const SHAPE = {
   bachelor: {
     ridge: "M0 172L70 142L150 112L226 66L290 36L344 14L392 46L446 92L520 132L610 196L704 262V424H0z", face: "M344 14L392 46L446 92L520 132L610 196L704 262V424H470L436 300L404 180z",
     lifts: [
-      [/^cloudchaser/i, "Cloudchaser", 234, 80, 18, 200], [/^sunrise/i, "Sunrise", 211, 188, 144, 279],
+      [/^cloudchaser/i, "Cloudchaser", 234, 80, 18, 200], [/^sunrise/i, "Sunrise", 211, 188, 144, 279, 144, 302, "middle"],
       [/^summit/i, "Summit", 311, 48, 231, 181, 238, 128, "end"], [/^skyliner/i, "Skyliner", 309, 192, 228, 356, 216, 362, "end"],
       [/^pine marten/i, "Pine Marten", 372, 192, 353, 356, 341, 366, "end"], [/^red/i, "Red Chair", 410, 238, 392, 356, 418, 300, "start"],
       [/^outback/i, "Outback", 398, 184, 585, 313, 571, 334, "end"], [/^northwest/i, "Northwest", 442, 106, 688, 284, 702, 308, "end"]
     ],
     turn: 0, spots: [
       { feed: "summit", elev: 0, x: 410, y: 22 }, { feed: "northwest", name: "Top of Northwest", x: 562, y: 92, to: [554, 104, 450, 106] }, { feed: "pine", elev: 1, x: 280, y: 126 },
-      { feed: "cloudChaser", name: "Cloudchaser", lift: /^cloudchaser/i, x: 8, y: 224 }, { feed: "sunrise", name: "Sunrise", lift: /^sunrise/i, x: 76, y: 300 },
+      { feed: "cloudChaser", name: "Cloudchaser", lift: /^cloudchaser/i, x: 8, y: 224 },
       { feed: "snowplot", elev: 2, name: "West Village", x: 406, y: 377, dot: [390, 389] }
     ]
   },
