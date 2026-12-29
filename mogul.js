@@ -207,19 +207,6 @@ const Mogul = (() => {
     const t = new DOMMatrix(getComputedStyle(el).transform); put(Math.round(t.m41), Math.round(t.m42), 0); /* where he really is, mid-step */
     const fall = drop(); M.spot = "floor"; M.edge = 1240; run(fall, settle);
   });
-  /* He is redrawn `mogulFps` times a second. Left alone, the browser redraws the whole screen as often as it can, which takes most of
-     the frame's processor. So his animations are paused, and moved along by hand while there are any */
-  const parts = [el, bub, ans, $("mmess"), $("mbank")], going = new Map(); let beat = 0;
-  function move() {
-    const now = performance.now(), list = parts.flatMap((e) => e.getAnimations({ subtree: true })).filter((a) => a.playState !== "finished");
-    going.forEach((_, a) => { if (!list.includes(a)) going.delete(a); });
-    list.forEach((a) => {
-      const g = going.get(a); if (!g) { going.set(a, { from: a.currentTime || 0, at: now }); a.pause(); return; }
-      const t = g.from + now - g.at; if (t >= a.effect.getComputedTiming().endTime) a.finish(); else a.currentTime = t;
-    });
-    if (!list.length) { clearInterval(beat); beat = 0; }
-  }
-  if (CONFIG.mogulFps > 0) ["animationstart", "transitionrun"].forEach((n) => $("stage").addEventListener(n, (e) => { if (!beat && parts.some((q) => q.contains(e.target))) { beat = setInterval(move, 1000 / CONFIG.mogulFps); move(); } }));
   document.addEventListener("visibilitychange", sync);
   put(M.x, M.y, 0); sync();
   return { think, answer, doneTalking, close, leave, show, sync, get open() { return M.open; }, get scene() { return M.scene; }, wander, act, A, M };

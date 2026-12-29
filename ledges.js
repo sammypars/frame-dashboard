@@ -35,7 +35,10 @@ const Ledges = (() => {
     }
     const hill = i === 3 && !camView && document.querySelector("#skleft svg"); let ridge = "";
     if (hill) { const b = pos(hill.getBoundingClientRect()), k = hill.viewBox.baseVal.width ? b.w / hill.viewBox.baseVal.width : 1; ridge = `<path d="${SHAPE[S.mtn].ridge.replace(/V.*$/, "")}" transform="translate(${n(b.x)} ${n(b.y)}) scale(${k.toFixed(3)})" fill="none" stroke="#EAF2F5" stroke-linecap="round" stroke-linejoin="round" stroke-width="${n(level * 8)}"/>`; }
-    lay[i].innerHTML = `<svg viewBox="0 0 1280 728" width="1280" height="728">${ridge}<path d="${out.join("")}" fill="#DCEBF2" stroke="#0A1014" stroke-width="${n(.4 + level * 1.2)}" paint-order="stroke"/></svg>`;
+    /* In pieces around the webcam. Snow lying over a playing video, even see-through, makes the frame blend the whole screen for every video frame. The strip above it gets its own layer, or the browser joins it to another piece, across the video */
+    const cam = [...page.querySelectorAll("[data-camera]")].map((e) => pos(e.getBoundingClientRect())).find((b) => b.w > 50 && inside(b)), L = cam && Math.floor(cam.x) - 16, T = cam && Math.floor(cam.y), B = cam && Math.ceil(cam.y + cam.h);
+    const cut = cam ? [[0, 0, L, 728], [L, 0, 1280 - L, T], [L, B, 1280 - L, 728 - B]] : [[0, 0, 1280, 728]], art = `${ridge}<path d="${out.join("")}" fill="#DCEBF2" stroke="#0A1014" stroke-width="${n(.4 + level * 1.2)}" paint-order="stroke"/>`;
+    lay[i].innerHTML = cut.map(([x, y, w, h], k) => `<svg viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}" style="left:${x}px;top:${y}px${cam && k === 1 ? ";will-change:transform" : ""}">${art}</svg>`).join("");
   }
   /* soon, and at most once a second, however much changes on the page */
   const soon = () => { if (on && !wait) wait = setTimeout(() => { wait = 0; safe(draw); }, Math.max(60, 1000 - (Date.now() - drawn))); };

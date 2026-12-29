@@ -18,7 +18,7 @@ function applyChoices(c) {
 }
 applyChoices(store.get("choices", {}) || {});
 const DEMO = new URLSearchParams(location.search).has("demo");
-if (DEMO) new URLSearchParams(location.search).forEach((v, k) => { if (typeof CONFIG[k] === "number") CONFIG[k] = +v; }); /* to try numbers from config.js: ?demo&mogulFps=20 */
+if (DEMO) new URLSearchParams(location.search).forEach((v, k) => { if (typeof CONFIG[k] === "number") CONFIG[k] = +v; }); /* to try numbers from config.js: ?demo&mogulRests=0 */
 
 /* ---------- time: everything is a local "YYYY-MM-DDTHH:MM" string in one time zone ---------- */
 const partsFmt = new Intl.DateTimeFormat("en-US", { timeZone: CONFIG.tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -288,7 +288,6 @@ class Camera {
     const f = document.createElement("iframe"); f.title = this.cam.name + " live video"; f.allow = "autoplay; encrypted-media"; f.tabIndex = -1; f.referrerPolicy = "strict-origin-when-cross-origin";
     f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
     f.onload = () => { this.ping = setInterval(() => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "https://www.youtube-nocookie.com"); } catch (e) {} }, 1000); };
-    const w = CONFIG.liveWidth; if (w && !this.box.closest("#camone")) f.style.cssText = `width:${w}px;height:${Math.round(w * 264 / 470)}px;transform:scale(${470 / w});transform-origin:0 0`; /* YouTube picks its quality by size */
     this.fr = f; this.vid = id; this.box.appendChild(f); this.patience(30);
   }
   patience(s) { clearTimeout(this.wait); this.wait = setTimeout(() => this.fail(), s * 1000); }

@@ -71,8 +71,6 @@ const CONFIG = {
   mogulRests: 10,       // about how many seconds he rests between things to do
   mogulSleeps: [21, 7], // asleep from 9 PM to 7 AM, like the screen
   mogulBreaks: 30,      // at least this many minutes between bathroom breaks. 0 = never
-  liveWidth: 470,       // width of the small live webcams as YouTube sees it. A smaller number gets a lighter, softer video
-  mogulFps: 30,         // how many times a second he is redrawn. Fewer is easier on the frame, 0 = as often as it can
   snowflakes: 8,        // how many fall when he is asked to make it snow. Otherwise none do
   flakes: 10,           // snowflakes or raindrops in the animations. Fewer is easier on the frame
   voice: "asteria",     // who reads the answers, until one is picked on the phone
