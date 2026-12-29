@@ -3,7 +3,7 @@
    screen, so a new page or panel gets snow by itself. Drawn still, inside the page, so it costs the frame next to nothing. */
 const Ledges = (() => {
   const pager = $("pager"), pen = document.createElement("canvas").getContext("2d");
-  let level = .45, on = false, wait = 0, grow = 0, drawn = 0;
+  let level = 0, on = false, wait = 0, drawn = 0;
   const lay = SCREENS.map((_, i) => { const d = document.createElement("div"); d.className = "ledge"; d.setAttribute("aria-hidden", "true"); d.style.left = 1280 * i + "px"; pager.appendChild(d); return d; });
   const n = (v) => v.toFixed(1);
   /* a cap from x to x+w that rests on y. sag = how far its ends hang, for round tops and corners */
@@ -43,9 +43,8 @@ const Ledges = (() => {
   addEventListener("screen", () => { clearTimeout(wait); wait = 0; if (on) safe(draw); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
   return {
-    /* deeper bit by bit while it snows */
-    fall(ms, by) { on = true; clearInterval(grow); let k = 8; draw(); grow = setInterval(() => { level = Math.min(1, level + by / 8); if (!--k || level === 1) clearInterval(grow); soon(); }, ms / 8); },
-    clear() { on = false; clearInterval(grow); level = .45; lay.forEach((d) => { d.innerHTML = ""; }); },
-    set(v) { on = true; level = v; draw(); }
+    clear() { on = false; level = 0; lay.forEach((d) => { d.innerHTML = ""; }); },
+    /* how deep, 0 to 1 */
+    set(v) { if (on && v === level) return; on = true; level = v; draw(); }
   };
 })();

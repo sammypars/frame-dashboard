@@ -51,7 +51,7 @@ const Mogul = (() => {
     const k = kind(w.current.weather_code)[0];
     return k === "rain" && (M.pose === "idle" || M.pose === "sit") ? "umbrella" : k === "snow" && season() === "winter" ? "goggles" : k === "sun" && w.current.is_day && season() === "summer" ? "shades" : "";
   }
-  const onMenu = (x) => x > 390 && x < 895; /* the page buttons are in the middle of the floor */
+  const onMenu = (x) => x > 306 && x < 950; /* the page buttons are in the middle of the floor */
   function pose(p, face) {
     M.pose = p; if (face) M.face = face;
     mg.className = look(p, prop(), M.mood || moodNow()) + " " + M.talk; mg.style.transform = M.face === -1 ? "scaleX(-1)" : "";
@@ -118,7 +118,7 @@ const Mogul = (() => {
   const later = (fn) => { const s = { get pose() { this.now = this.now || fn()[0] || { pose: "idle", stay: 600 }; return this.now.pose; }, get say() { return this.now.say; }, get stay() { return this.now.stay; }, get face() { return this.now.face; } }; return [s]; };
   const down = () => ({ x: M.x, y: FLOOR, ms: Math.max(600, (FLOOR - M.y) * 4.6), pose: "float", spot: "floor" });
   /* off the thing he's on, and then clear of the page buttons */
-  const drop = () => [...(M.y < FLOOR - 4 ? [down()] : []), ...(onMenu(M.x) ? [walk(M.x < 640 ? 340 : 930)] : [])];
+  const drop = () => [...(M.y < FLOOR - 4 ? [down()] : []), ...(onMenu(M.x) ? [walk(M.x < 640 ? 300 : 956)] : [])];
 
   /* what he leaves behind. Messes (pee and poop) fade after 1 to 5 minutes, or when he cleans up */
   function item(cls, x, w, svg, minutes) {
@@ -141,7 +141,6 @@ const Mogul = (() => {
       if (other && Math.random() < .4) run([{ ...other, ms: 750, pose: "hop" }, ...later(chat)], settle, true); else run(drop(), settle); return;
     }
     if (m === "mad" && Math.random() < .4) { run([walk(corner), { pose: "sulk", stay: 15000 }], settle); return; } /* turns his back on you */
-    if (A.deep()) { act(season() === "winter" && Math.random() < .6 ? "snowman" : "shovel"); return; }
     const ideas = ["climb", "stroll", "climb", ...A.ideas()].filter((q) => !last.includes(q) && (q !== "climb" || perches().length)), idea = pick(ideas);
     if (A.DO[idea]) { act(idea); return; }
     last = [idea, ...last].slice(0, 2);
@@ -188,16 +187,13 @@ const Mogul = (() => {
     const v = seen(), a = alive(); el.hidden = !v; $("mfall").hidden = !v; if (!v) { hush(); ans.hidden = true; } clearInterval(blinks);
     if (v) blinks = setInterval(() => { if (M.pose === "sleep") return; mg.classList.add("blink"); setTimeout(() => mg.classList.remove("blink"), 150); }, 5200);
     if (!isOn()) { $("mmess").innerHTML = ""; A.clear(); }
-    if (a && !M.alive) { put(150, FLOOR, 0); M.spot = "floor"; M.prop = ""; pose("still"); rest(4); clearInterval(chores); chores = setInterval(weather, 60000); setTimeout(weather, 6000); }
+    if (a && !M.alive) { put(150, FLOOR, 0); M.spot = "floor"; M.prop = ""; pose("still"); rest(4); clearInterval(chores); chores = setInterval(weather, 60000); setTimeout(weather, 0); }
     if (!a && M.alive) { clearTimeout(timer); clearInterval(chores); put(M.x, M.y, 0); }
     M.alive = a;
   }
-  /* on every page: snow all day in winter, leaves two minutes out of every four in fall */
-  let dry = 9, was2 = season();
-  function weather() {
-    if (season() !== was2) { was2 = season(); A.clear(); } if (late() || !A.wet() || M.scene) return;
-    if (++dry >= (season() === "fall" ? 4 : 2)) { dry = 0; A.shower(); }
-  }
+  /* the snow or leaves lying on every page */
+  let was2 = season();
+  function weather() { if (season() !== was2) { was2 = season(); A.clear(); } if (A.wet() && isOn()) A.settle(); }
   let taps = [];
   el.onclick = () => {
     if (M.open) return; taps = [...taps.filter((t) => Date.now() - t < 3000), Date.now()]; if (taps.length === 3) { taps = []; act(pick(["pee", "poop"])); return; } /* three quick taps and he has to go */
@@ -211,6 +207,19 @@ const Mogul = (() => {
     const t = new DOMMatrix(getComputedStyle(el).transform); put(Math.round(t.m41), Math.round(t.m42), 0); /* where he really is, mid-step */
     const fall = drop(); M.spot = "floor"; M.edge = 1240; run(fall, settle);
   });
+  /* He is redrawn `mogulFps` times a second. Left alone, the browser redraws the whole screen as often as it can, which takes most of
+     the frame's processor. So his animations are paused, and moved along by hand while there are any */
+  const parts = [el, bub, ans, $("mmess"), $("mbank")], going = new Map(); let beat = 0;
+  function move() {
+    const now = performance.now(), list = parts.flatMap((e) => e.getAnimations({ subtree: true })).filter((a) => a.playState !== "finished");
+    going.forEach((_, a) => { if (!list.includes(a)) going.delete(a); });
+    list.forEach((a) => {
+      const g = going.get(a); if (!g) { going.set(a, { from: a.currentTime || 0, at: now }); a.pause(); return; }
+      const t = g.from + now - g.at; if (t >= a.effect.getComputedTiming().endTime) a.finish(); else a.currentTime = t;
+    });
+    if (!list.length) { clearInterval(beat); beat = 0; }
+  }
+  if (CONFIG.mogulFps > 0) ["animationstart", "transitionrun"].forEach((n) => $("stage").addEventListener(n, (e) => { if (!beat && parts.some((q) => q.contains(e.target))) { beat = setInterval(move, 1000 / CONFIG.mogulFps); move(); } }));
   document.addEventListener("visibilitychange", sync);
   put(M.x, M.y, 0); sync();
   return { think, answer, doneTalking, close, leave, show, sync, get open() { return M.open; }, get scene() { return M.scene; }, wander, act, A, M };

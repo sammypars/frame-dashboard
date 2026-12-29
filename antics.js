@@ -77,26 +77,27 @@ const ANTICS = (K) => {
   const hills = (w) => (season() === "fall" ? Array.from({ length: Math.round(w / 9) }, (_, i) => { const k = (i * 9 + 6) / w, h = 26 * Math.sin(Math.PI * k), x = i * 9 + 6; return [0, .5, 1].map((q, n) => `<ellipse cx="${x + n * 3}" cy="${(38 - h * q).toFixed(1)}" rx="8" ry="4.500" transform="rotate(${(i * 47 + n * 60) % 180} ${x + n * 3} ${(38 - h * q).toFixed(1)})" fill="${LEAF[(i + n) % 4]}"/>`).join(""); }).join("")
     : `<path d="M0 40Q${w * .12} 20 ${w * .28} 14T${w * .55} 9T${w * .8} 15T${w} 40z" fill="#DCE9EF"/><path d="M0 40Q${w * .2} 28 ${w * .4} 25T${w * .75} 27T${w} 40z" fill="#C3D8E2"/>`);
   function bank(k) { let d = $("mbank").querySelector("." + k); if (!d) { d = document.createElement("div"); d.className = "bank " + k; d.style.left = BANK[k].x + "px"; d.style.width = BANK[k].w + "px"; d.innerHTML = `<svg width="${BANK[k].w}" height="40" viewBox="0 0 ${BANK[k].w} 40" aria-hidden="true">${hills(BANK[k].w)}</svg>`; $("mbank").appendChild(d); void d.offsetWidth; } return d; }
-  function pile(k, to, ms) { level[k] = Math.min(1, to); const d = bank(k); d.style.transition = `transform ${ms}ms ${ms > 9000 ? `steps(${Math.round(ms / 2000)})` : "linear"}`; d.style.transform = `scaleY(${level[k]})`; }
+  function pile(k, to, ms) { level[k] = Math.min(1, to); const d = bank(k); d.style.transition = `transform ${ms}ms linear`; d.style.transform = `scaleY(${level[k]})`; }
+  /* The snow is just there, without falling, since falling snow slowed the frame down. A side he has cleared fills in again within two minutes */
+  const DEEP = .8, cleared = { l: 0, r: 0 };
+  function settle() { if (winter()) Ledges.set(1); ["l", "r"].forEach((k) => { if (!level[k] && Date.now() - cleared[k] > 45000) pile(k, DEEP, cleared[k] ? 1500 : 0); }); }
   let stop;
-  /* a shower: a few flakes or leaves for a minute or so, while the piles grow */
-  /* the flakes move 20 times a second, all at the same moment (so times are in whole twentieths). On the frame that takes 14% of
-     the processor, and 36% when they move smoothly */
-  function shower(ms = 120000, by = .34) {
-    if (winter()) Ledges.fall(ms, by / 2);
+  /* flakes or leaves, only when he is asked to make it snow. They move 20 times a second, all at the same moment (so times are in
+     whole twentieths). On the frame that takes 14% of the processor, and 36% when they move smoothly */
+  function shower(ms) {
     if (CONFIG.snowflakes <= 0) return; clearTimeout(stop); const f = $("mfall"), fall = season() === "fall";
-    if (f.dataset.of !== season() || !f.firstChild) f.innerHTML = Array.from({ length: CONFIG.snowflakes }, (_, i) => { const t = (fall ? 9 : 8) + (i * 37 % 10) / 2, w = fall ? 14 : 6 + i * 5 % 6; return `<i style="left:${Math.round((i + .3 + Math.random() * .5) * 1280 / CONFIG.snowflakes)}px;width:${w}px;height:${fall ? 9 : w}px;background:${fall ? LEAF[i % 4] : "#EAF2F5"};--dx:${Math.round(Math.random() * 120 - 60)}px;animation-duration:${t}s;animation-timing-function:steps(${t * 20});animation-delay:${(i * 1.3 % 5).toFixed(1)}s"></i>`; }).join("");
-    ["l", "r"].forEach((k) => pile(k, level[k] + by, ms)); f.dataset.of = season(); stop = setTimeout(() => { f.innerHTML = ""; }, ms + 3000);
+    f.innerHTML = Array.from({ length: CONFIG.snowflakes }, (_, i) => { const t = (fall ? 9 : 8) + (i * 37 % 10) / 2, w = fall ? 14 : 6 + i * 5 % 6; return `<i style="left:${Math.round((i + .3 + Math.random() * .5) * 1280 / CONFIG.snowflakes)}px;width:${w}px;height:${fall ? 9 : w}px;background:${fall ? LEAF[i % 4] : "#EAF2F5"};--dx:${Math.round(Math.random() * 120 - 60)}px;animation-duration:${t}s;animation-timing-function:steps(${t * 20});animation-delay:${(i * 1.3 % 5).toFixed(1)}s"></i>`; }).join("");
+    stop = setTimeout(() => { f.innerHTML = ""; }, ms); ["l", "r"].forEach((k) => pile(k, 1, 3000));
   }
   const wet = () => winter() || season() === "fall";
   /* snow left alone is cleared when he is turned off or the season changes */
-  function clear() { Ledges.clear(); clearTimeout(stop); $("mfall").innerHTML = ""; $("mbank").innerHTML = ""; level.l = level.r = 0; }
-  const deep = () => (level.l >= .6 || level.r >= .6 ? (level.l >= level.r || Timer.t ? "l" : "r") : "");
+  function clear() { Ledges.clear(); clearTimeout(stop); $("mfall").innerHTML = ""; $("mbank").innerHTML = ""; level.l = level.r = cleared.l = cleared.r = 0; }
+  const deep = () => (level.l >= .6 || level.r >= .6 ? (Timer.t || level.r < .6 || (level.l >= .6 && Math.random() < .5) ? "l" : "r") : "");
   /* he pushes it all to the far end, where it turns into something */
   function shovel(k = deep() || side(), then = null) {
     const b = BANK[k], fall = season() === "fall", tool = fall ? "rake" : isCat ? "blade" : "shovel", thin = level[k] < .5;
     return [...(thin ? [wait("still", 1800, "Give me a second.", { do: () => pile(k, .9, 1600) })] : []), go(b.near), wait("still", 1100, fall ? "Rake time." : "Somebody has to.", { prop: tool, face: k === "l" ? -1 : 1 }),
-      { x: b.far + (k === "l" ? 62 : -62), y: F, ms: 3600, pose: "plow", prop: tool, do: (ms) => { const d = bank(k); d.style.transformOrigin = k === "l" ? "0 100%" : "100% 100%"; d.style.transition = `transform ${ms}ms linear`; d.style.transform = `scale(.12,${Math.max(1, level[k] * 1.5)})`; level[k] = 0; } },
+      { x: b.far + (k === "l" ? 62 : -62), y: F, ms: 3600, pose: "plow", prop: tool, do: (ms) => { const d = bank(k); d.style.transformOrigin = k === "l" ? "0 100%" : "100% 100%"; d.style.transition = `transform ${ms}ms linear`; d.style.transform = `scale(.12,${Math.max(1, level[k] * 1.5)})`; level[k] = 0; cleared[k] = Date.now(); } },
       wait("still", 900, "Phew.", { prop: tool, face: k === "l" ? -1 : 1, do: () => { const d = bank(k); d.style.transition = "opacity .8s"; d.style.opacity = 0; setTimeout(() => d.remove(), 800); if (!then) K.item("heap", b.far, 96, fall ? heapLeaves() : HEAP, 4); } }),
       ...(then ? then(k, b.far) : fall ? dive(k, b.far) : [end(L.shovel, k === "l" ? 1 : -1)])];
   }
@@ -141,12 +142,11 @@ const ANTICS = (K) => {
   function cord(from, to, ms, dir, row) {
     const w = to - from, d = K.item("cord", from + w / 2, w, "", 6), hide = dir > 0 ? "inset(0 100% 0 0)" : "inset(0 0 0 100%)"; d.style.bottom = row * 7 + "px"; d.style.clipPath = hide; void d.offsetWidth; d.style.transition = `clip-path ${ms}ms linear, opacity 2s`; d.style.clipPath = "inset(0 0 0 0)";
   }
-  /* there and back across the bottom. The piles beside the page buttons are flattened on the way */
+  /* there and back across the bottom. */
   function groom() {
-    const l = K.M.x < 640, a = l ? 70 : 1210, b = l ? 1210 : 70, dir = l ? 1 : -1, pass = (to, d, row) => ({ x: to, y: F, ms: 6200, pose: "groom", prop: "till", face: d, do: (ms) => { cord(0, 1280, ms, d, row); if (!row) ["l", "r"].forEach((k) => setTimeout(() => flat(k), ms * ((k === "l") === (d > 0) ? .12 : .75))); } });
+    const l = K.M.x < 640, a = l ? 70 : 1210, b = l ? 1210 : 70, dir = l ? 1 : -1, pass = (to, d, row) => ({ x: to, y: F, ms: 6200, pose: "groom", prop: "till", face: d, do: (ms) => { cord(0, 1280, ms, d, row); } });
     return [go(a), wait("still", 1300, pick(["Time to groom.", "Corduroy, coming up.", "Mind the machine."]), { prop: "till", face: dir, do: () => $("mmess").querySelectorAll(".cord").forEach((c) => c.remove()) }), pass(b, dir, 0), wait("still", 500, "", { prop: "till", face: -dir }), pass(a, -dir, 1), end(L.groom, dir)];
   }
-  function flat(k) { const d = $("mbank").querySelector("." + k); if (!d) return; level[k] = 0; d.style.transition = "transform 1.4s linear, opacity 1.4s linear"; d.style.transform = "scaleY(.1)"; d.style.opacity = 0; setTimeout(() => d.remove(), 1400); }
   /* he builds a ramp on the left, unless there is one, and flies over the page buttons */
   function jump() {
     const built = $("mmess").querySelector(".ramp:not(.gone)"), at = (x, up, ms, more) => ({ x, y: F - up, ms, pose: "ride spin", prop: "skis", ...more }), crash = Math.random() < .5;
@@ -159,12 +159,12 @@ const ANTICS = (K) => {
   const spot = () => (Math.random() < .5 ? 160 + Math.random() * 120 : 930 + Math.random() * 60);
   const angel = () => { const x = Math.round(spot()); return [go(x), wait("still", 1000, "Timber."), wait("angel", 4200, "Swoosh. Swoosh."), { x: x + 105, y: F, ms: 600, pose: "hop", face: -1, do: () => K.item("print", x, 120, ANGEL, 5) }, end(L.angel, 1)]; };
   const DO = {
-    pee, poop, clean, shovel, rake: shovel, snowman, angel, jump, groom, snow: () => [wait("jacks", 1800, "Let it snow.", { do: () => shower(45000, .5) })],
+    pee, poop, clean, shovel, rake: shovel, snowman, angel, jump, groom, snow: () => [wait("jacks", 1800, "Let it snow.", { do: () => shower(30000) })],
     ski, surf: ride("board", "Surf’s up.", L.surf),
     flower: () => [...make("flower", 44, FLOWER, 10, "Planting something.", "can"), end(L.flower)], sandcastle: () => [...make("castle", 104, CASTLE, 10, "Digging the moat."), end(L.castle)],
     exercise: () => [go(spot()), wait("jacks", 2600, "One, two…"), wait("jacks", 2200, "…nineteen, twenty."), end(L.fun)], dance: () => [go(spot()), wait("dance", 5000, "♪ ♫ ♪"), wait("dance", 1500, "Big finish."), end(L.fun)]
   };
-  const YEAR = { winter: ["snowman", "ski", "angel", "jump", "groom", "groom"], spring: ["flower", "flower"], summer: ["sandcastle", "surf"], fall: ["rake"] };
+  const YEAR = { winter: ["shovel", "snowman", "ski", "angel", "jump", "groom", "groom"], spring: ["flower", "flower"], summer: ["sandcastle", "surf"], fall: ["rake"] };
   const mess = (kindOf) => `<svg viewBox="0 0 100 60" aria-hidden="true">${MESS[kindOf]()}</svg>`;
-  return { DO, mess, shower, clear, deep, wet, ideas: () => [...YEAR[season()], "exercise", "dance"], pile };
+  return { DO, mess, settle, clear, wet, ideas: () => [...YEAR[season()], "exercise", "dance"], pile };
 };
