@@ -1,6 +1,6 @@
 /* What Claude is told along with each question. The places match config.js on the dashboard. */
 const ZONE = "America/Los_Angeles";
-const PLACES = [["Bend", 44.0582, -121.3153], ["Eugene", 44.0521, -123.0868], ["Lowell", 43.9185, -122.7834], ["Mt. Bachelor summit", 43.9792, -121.6886, 9065], ["Mt. Bachelor base", 43.9792, -121.6886, 6300], ["Willamette Pass summit", 43.6090, -122.0170, 6683]];
+const PLACES = [["Eugene", 44.0521, -123.0868], ["Newport Beach, California", 33.6189, -117.9289], ["Bend", 44.0582, -121.3153], ["Lowell", 43.9185, -122.7834], ["Mt. Bachelor summit", 43.9792, -121.6886, 9065], ["Mt. Bachelor base", 43.9792, -121.6886, 6300], ["Willamette Pass summit", 43.6090, -122.0170, 6683]];
 const SKI = "https://sammypars.github.io/Mt.Bachelor-weather-tracker/data/";
 const RESORTS = [["Mt. Bachelor", "mtbachelor.json"], ["Willamette Pass", "willamette.json"]];
 
@@ -34,7 +34,7 @@ export function notes(outside = {}, calendar, now = Date.now()) {
   if (Array.isArray(outside.weather)) outside.weather.forEach((w, i) => {
     const c = w.current, d = w.daily, h = w.hourly, at = Math.max(0, h.time.findIndex((t) => t.startsWith(hourNow)));
     L.push("", `Weather in ${PLACES[i][0]}: ${r(c.temperature_2m)}°F, ${sky(c.weather_code)}, wind ${r(c.wind_speed_10m)} mph, gusts ${r(c.wind_gusts_10m)}.`);
-    if (i < 3) L.push("Next hours: " + [3, 6, 9, 12, 15, 18].filter((n) => h.time[at + n]).map((n) => `${h.time[at + n].slice(5).replace("T", " ")} ${r(h.temperature_2m[at + n])}°F ${sky(h.weather_code[at + n])} ${r(h.precipitation_probability[at + n])}% precip`).join("; "));
+    if (i < 4) L.push("Next hours: " + [3, 6, 9, 12, 15, 18].filter((n) => h.time[at + n]).map((n) => `${h.time[at + n].slice(5).replace("T", " ")} ${r(h.temperature_2m[at + n])}°F ${sky(h.weather_code[at + n])} ${r(h.precipitation_probability[at + n])}% precip`).join("; "));
     L.push("Days: " + d.time.map((t, k) => `${t} ${r(d.temperature_2m_max[k])}/${r(d.temperature_2m_min[k])}°F ${sky(d.weather_code[k])} ${r(d.precipitation_probability_max[k])}%${d.snowfall_sum[k] >= .05 ? ` ${d.snowfall_sum[k].toFixed(1)} in snow` : ""}`).join("; "));
     if (!i) L.push(`Sunrise ${d.sunrise[0].slice(11)}, sunset ${d.sunset[0].slice(11)}.`);
   }); else L.push("", "Weather: not available right now.");

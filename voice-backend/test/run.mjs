@@ -103,7 +103,7 @@ try {
   ws.send("mogul"); await wait(200); is("a frame with Mogul still takes the remote", (await liv({ do: "hello" })).onFrame === true); await log();
   ws.got.length = 0; a = await typed("Weather?"); await wait(200);
   is("the animation is sent apart from the words", a.answer === "Snowing, obviously. I had a hand in it." && pick().text === a.answer && pick().scene?.name === "weather" && pick().scene.arg === "bend", pick());
-  l = await log(); is("Claude is told what it can show, and the words read aloud have no marker", /\[scene: weather bend\]/.test(l.find((x) => x.claude).claude.system) && !/\[/.test(l.find((x) => /aura/.test(x.ai)).head), l.find((x) => /aura/.test(x.ai)));
+  l = await log(); is("Claude is told what it can show, and the words read aloud have no marker", /\[scene: weather eugene\]/.test(l.find((x) => x.claude).claude.system) && !/\[/.test(l.find((x) => /aura/.test(x.ai)).head), l.find((x) => /aura/.test(x.ai)));
   await mode("peak"); ws.got.length = 0; await typed("Weather at Bachelor?"); await wait(200); is("ski areas have weather too", pick().scene?.name === "peak" && pick().scene.arg === "bachelor", pick());
   await mode("timer"); ws.got.length = 0; await typed("Ten minute pasta timer"); await wait(200); is("a timer is sent with its name", pick().timer?.seconds === 600 && pick().timer.label === "Pasta" && pick().scene?.name === "timer", pick());
   await mode("break"); ws.got.length = 0; await typed("Mogul, clean up"); await wait(200); is("something to do is sent apart from the words", pick().go === "clean" && pick().text === "Finally, someone asked." && !pick().scene, pick());

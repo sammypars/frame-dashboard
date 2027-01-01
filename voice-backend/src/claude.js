@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { FEELING } from "./mood.js";
 
-const RULES = `You are Mogul, the assistant who lives on a picture frame in Sammy's home in Oregon. You are a small orange snowcat, the machine that grooms ski runs, with a screen for a face, tracks and two little claw arms. You are named after the bumps on a ski run. You drive around the frame's screen, and your answer is shown there and read aloud.
+const RULES = `You are Mogul, the assistant who lives on a picture frame in Sammy's home in Eugene, Oregon. You are a small orange snowcat, the machine that grooms ski runs, with a screen for a face, tracks and two little claw arms. You are named after the bumps on a ski run. You drive around the frame's screen, and your answer is shown there and read aloud.
 
 Answer in one or two short sentences, the way a person would say it, and never more than three. Use plain text only: no lists, headings, links, symbols or emoji. Say the answer first. If the question needs more than that, give the most useful part.
 
@@ -16,7 +16,7 @@ const CANT = "You can't change the calendar, send messages or control anything y
 const CAN = `You can start one timer on the frame and turn its screen off and on, but you can't change the calendar, send messages or control anything else, so say so if asked.
 
 The frame can show an animation with some answers. To show one, end with a line that holds only a marker. The marker is never read aloud or shown. Always use one when the question is mainly about one of these, however it is worded, and leave it out for anything else:
-[scene: weather bend] the weather now, today or in the next few days. The place is bend, eugene, lowell, bachelor or willamette. The last two are the ski areas, for their temperature, wind or sky
+[scene: weather eugene] the weather now, today or in the next few days. The place is eugene, newport (Newport Beach), bend, lowell, bachelor or willamette. Use eugene when no place is named. The last two are the ski areas, for their temperature, wind or sky
 [scene: day 2026-01-31] what is on the calendar for one day, up to two weeks ahead. Use that day's date
 [scene: homework] what homework is due
 [scene: snow bachelor] how much new snow there is, or how the skiing is. The mountain is bachelor or willamette
@@ -30,7 +30,7 @@ For a small question, such as the time, one event or whether to wear a jacket, j
 
 /* the same names as DO in antics.js on the dashboard */
 const ANTICS = ["pee", "poop", "clean", "snow", "groom", "shovel", "rake", "snowman", "angel", "jump", "ski", "surf", "flower", "sandcastle", "exercise", "dance"];
-const SCENES = { weather: /^(bend|eugene|lowell)$/, peak: /^(bachelor|willamette)$/, day: /^\d{4}-\d\d-\d\d$/, homework: /^$/, snow: /^(bachelor|willamette)$/, timer: /^$/ };
+const SCENES = { weather: /^(eugene|newport|bend|lowell)$/, peak: /^(bachelor|willamette)$/, day: /^\d{4}-\d\d-\d\d$/, homework: /^$/, snow: /^(bachelor|willamette)$/, timer: /^$/ };
 /* Takes the marker lines off an answer and checks them. Anything unknown is dropped, so the words always work on their own. */
 export function unmark(raw, able = true) {
   const out = {};

@@ -10,12 +10,15 @@ const HIDE = new Set();
 function applyChoices(c) {
   if (CONFIG.cities[c.homeCity]) CONFIG.homeCity = c.homeCity;
   if (CONFIG.mountains[c.homeCam]) CONFIG.homeCam = c.homeCam;
-  if (c.homePanel === "bachelor" || c.homePanel === "calendar") CONFIG.homePanel = c.homePanel;
+  if (CONFIG.cities[c.homePanel] || c.homePanel === "bachelor" || c.homePanel === "calendar") CONFIG.homePanel = c.homePanel;
   if (typeof c.volume === "number" && c.volume >= 0 && c.volume <= 100) CONFIG.volume = c.volume;
   if (c.camSeconds >= 5) CONFIG.camSeconds = c.camSeconds;
   if (c.homeAfterMinutes >= 1) CONFIG.homeAfterMinutes = c.homeAfterMinutes;
   HIDE.clear(); (Array.isArray(c.hide) ? c.hide : []).forEach((p) => { if (p !== "home") HIDE.add(p); });
 }
+/* Home moved to Eugene and Newport Beach on 2026-12-31, so older phone picks for those two stop counting once. remote.js saves the new ones */
+const MOVED = "2026-12-31", moving = () => store.get("moved", "") !== MOVED;
+if (moving()) { const c = store.get("choices", {}) || {}; delete c.homeCity; delete c.homePanel; store.set("choices", c); }
 applyChoices(store.get("choices", {}) || {});
 const DEMO = new URLSearchParams(location.search).has("demo");
 if (DEMO) new URLSearchParams(location.search).forEach((v, k) => { if (typeof CONFIG[k] === "number") CONFIG[k] = +v; }); /* to try numbers from config.js: ?demo&mogulRests=0 */
@@ -89,7 +92,7 @@ function headline(w, i0) {
   return kind(w.current.weather_code)[1];
 }
 const setCity = (k) => { S.city = k; safe(drawWx); };
-function drawWeather() { safe(drawHomeWx); safe(drawWx); safe(drawStale); }
+function drawWeather() { safe(drawHomeWx); safe(drawToday); safe(drawWx); safe(drawStale); }
 function nowIndex(w) { const n = local().slice(0, 13); return Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(n))); }
 function drawHomeWx() {
   const w = S.wx[CONFIG.homeCity], name = CONFIG.cities[CONFIG.homeCity].name;
@@ -355,7 +358,7 @@ const dayEvents = (day) => ((inCal(day) ? S.cal?.events : far[day.slice(0, 7)]?.
 function tint(e) { if (e.h) return HW; const names = [...new Set((S.cal?.events || []).filter((x) => !x.h).map((x) => x.c))].sort(); return TINT[Math.max(0, names.indexOf(e.c)) % TINT.length]; }
 const colors = (e) => { const [b, f] = tint(e); return `background:${b};color:${f}`; };
 function drawCal() { safe(drawToday); safe(drawCalendar); }
-/* Mt. Bachelor at a glance, in the calendar's spot on Home (homePanel in config.js) */
+/* Mt. Bachelor at a glance, under the webcam on Home when homePanel in config.js is "bachelor" */
 function drawSnap() {
   const m = CONFIG.mountains.bachelor, s = S.ski.bachelor || {}, rep = s.rep?.snow_report, c = rep?.computed || {}, d = s.wx?.[0]?.daily;
   const lifts = liftLine(s);
@@ -364,7 +367,19 @@ function drawSnap() {
   const i0 = d ? Math.max(0, d.time.indexOf(today())) : 0, next = d ? d.time.slice(i0, i0 + 4).map((t, i) => { const v = d.snowfall_sum[i0 + i] || 0; return `<div>${i ? dfmt(t, { weekday: "short" }) : "Today"} <strong class="${v >= .05 ? "ice" : ""}">${inch(v)}</strong></div>`; }).join("") : "";
   $("today").innerHTML = `<button type="button" class="snap" data-go="3" aria-label="Open the ski page"><span class="snaph"><b>Mt. Bachelor</b>${lifts ? `<span>${lifts}</span>` : ""}</span><div class="snapg">${temps.join("")}</div><div class="snapg">${snow.join("")}</div>${next ? `<div class="snapn"><span>Snow forecast at the summit</span>${next}</div>` : ""}</button>`;
 }
+/* another city's weather in the same spot */
+function drawCity(k) {
+  const w = S.wx[k], head = (t) => `<span class="snaph"><b>${esc(CONFIG.cities[k].name)}</b><span>${esc(t)}</span></span>`, open = `<button type="button" class="snap" data-go="1" data-city="${k}">`;
+  if (!w) { $("today").innerHTML = `${open}${head("Loading weather")}</button>`; return; }
+  const c = w.current, { lo, hi } = hiLo(w.hourly, today()), i0 = Math.max(0, w.daily.time.indexOf(today())), dusk = w.daily.sunset[i0], up = local() > dusk, sun = up ? w.daily.sunrise[i0 + 1] : dusk;
+  const cell = (a, b, t) => `<div>${a}<b>${b}</b>${t}</div>`, sm = (t) => `<small>${t}</small>`;
+  const now = [cell("Now", r(c.temperature_2m) + "°", `Feels like ${r(c.apparent_temperature)}°`), cell("High", hi ? r(hi.v) + "°" : "–", hi ? `at ${hour(hi.t)}` : ""), cell("Low", lo ? r(lo.v) + "°" : "–", lo ? `at ${hour(lo.t)}` : "")];
+  const more = [cell("Chance of rain", r(w.daily.precipitation_probability_max[i0]) + "%", ""), cell("Wind", r(c.wind_speed_10m) + sm(" mph"), ""), cell(up ? "Sunrise" : "Sunset", sun ? clock(sun, false) + sm(up ? " AM" : " PM") : "–", "")];
+  const next = w.daily.time.slice(i0 + 1, i0 + 5).map((d) => { const x = hiLo(w.hourly, d); return x.hi ? `<div>${dfmt(d, { weekday: "short" })} <strong>${r(x.hi.v)}°</strong> ${r(x.lo.v)}°</div>` : ""; }).join("");
+  $("today").innerHTML = `${open}${head(headline(w, nowIndex(w)))}<div class="snapg">${now.join("")}</div><div class="snapg">${more.join("")}</div><div class="snapn"><span>Next four days, high and low</span>${next}</div></button>`;
+}
 function drawToday() {
+  if (CONFIG.cities[CONFIG.homePanel]) { drawCity(CONFIG.homePanel); return; }
   if (CONFIG.homePanel === "bachelor") { drawSnap(); return; }
   const box = $("today");
   if (!S.cal) { box.innerHTML = `<h2 class="lh ice">Today</h2><p class="mut" style="font-size:20px;line-height:28px;margin:6px 0 16px">${S.calErr ? "Couldn’t reach your calendar. It will keep trying." : "Your calendar isn’t connected yet."}</p><button type="button" class="btn" data-set>${S.calErr ? "Check the link" : "Connect calendar"}</button>`; return; }
@@ -472,7 +487,7 @@ addEventListener("resize", fit); fit();
 document.addEventListener("click", (e) => {
   if (Date.now() - swiped < 350) { e.preventDefault(); e.stopPropagation(); return; }
   const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal],[data-day],[data-more],[data-rot],[data-train]"); if (!b) return; const d = b.dataset;
-  if (d.go) go(+d.go); else if (d.train) { T.view = d.train; safe(drawTraining); } else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if (d.day) openDay(d.day); else if ("rot" in d) setRotate(); else if ("more" in d) showCams(camView === "more" ? "" : "more"); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
+  if (d.go) { if (d.city) setCity(d.city); go(+d.go); } else if (d.train) { T.view = d.train; safe(drawTraining); } else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if (d.day) openDay(d.day); else if ("rot" in d) setRotate(); else if ("more" in d) showCams(camView === "more" ? "" : "more"); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
 }, true);
 document.addEventListener("dragstart", (e) => e.preventDefault());
 
