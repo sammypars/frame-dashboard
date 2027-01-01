@@ -72,6 +72,9 @@ try {
   l = await log(); is("a sample for the phone comes back as sound, and the frame stays quiet", clip.headers.get("content-type") === "audio/mpeg" && (await clip.arrayBuffer()).byteLength === 5000 && !ws.got.length && /aura-2/.test(l.find((x) => x.ai).ai), [ws.got, l]);
   ws.got.length = 0; await liv({ do: "sample", voice: "bolt" }); await wait(200); l = await log(); is("a robot is another voice with an effect", ws.got[0].fx === "robot" && l.find((x) => x.ai).speaker === "orion", [ws.got, l]);
   await liv({ do: "favorite", voice: "bolt", on: true }); await liv({ do: "favorite", voice: "pandora", on: true }); await liv({ do: "favorite", voice: "bolt", on: true }); await liv({ do: "favorite", voice: "pandora", on: false });
+  is("cussing in everyday talk can be turned off, and roasts keep it", (await liv({ do: "voices" })).cuss === true && (await liv({ do: "cuss", on: false })).cuss === false && (await liv({ do: "voices" })).cuss === false && (await liv({ do: "cuss", on: "x" })).status === 400);
+  await fetch(base + "/__ready"); await log(); await typed("hi"); { const s = (await log()).find((x) => x.claude?.stream).claude.system; is("and Claude is told so", /don't swear at all/.test(s) && /swearing in every roast/.test(s) && !/You swear in everyday/.test(s)); }
+  await liv({ do: "cuss", on: true }); await log(); await typed("hi"); { const s = (await log()).find((x) => x.claude?.stream).claude.system; is("or that it's back on", /You swear in everyday/.test(s) && !/don't swear at all/.test(s)); } ws.got.length = 0;
   is("favorites are kept", (await liv({ do: "voices" })).favorites.join() === "bolt" && (await liv({ do: "favorite", voice: "constructor", on: true })).status === 400);
   {
     const { VOICES } = await import("../src/voices.js"), { readFileSync } = await import("node:fs"), root = new URL("../../", import.meta.url);

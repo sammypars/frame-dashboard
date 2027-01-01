@@ -138,16 +138,21 @@ async function voiceAsk(body) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
   try {
     const res = await fetch(CONFIG.voiceUrl + "/live", { method: "POST", headers: { Authorization: "Bearer " + link[2], "Content-Type": "application/json" }, body: JSON.stringify(body), signal: c.signal }), j = await res.json();
-    if (!Array.isArray(j.favorites)) throw new Error(j.error); return j.favorites;
+    if (!res.ok || j.error) throw new Error(j.error); return j;
   } finally { clearTimeout(t); }
 }
 let favRun = Promise.resolve(), favWait = 0;
 function favorite(k) {
   const on = !favorites.includes(k), flip = (yes) => { favorites = favorites.filter((v) => v !== k); if (yes) favorites.push(k); draw(); };
   flip(on); favWait++; /* one at a time, so quick taps can't undo each other */
-  favRun = favRun.then(() => voiceAsk({ do: "favorite", voice: k, on })).then((l) => { if (favWait === 1) { favorites = l; draw(); } }, () => { flip(!on); toast("Couldn’t save that. Try again.", true); }).then(() => { favWait--; });
+  favRun = favRun.then(() => voiceAsk({ do: "favorite", voice: k, on })).then(({ favorites: l }) => { if (favWait === 1) { favorites = l; draw(); } }, () => { flip(!on); toast("Couldn’t save that. Try again.", true); }).then(() => { favWait--; });
 }
-async function loadFavorites() { if (document.hidden || favWait) return; try { const l = await voiceAsk({ do: "voices" }); if (!favWait) { favorites = l; draw(); } } catch (e) {} }
+async function loadFavorites() { if (document.hidden || favWait) return; try { const j = await voiceAsk({ do: "voices" }); if (!favWait) { favorites = j.favorites; $("cuss").checked = j.cuss !== false; $("cuss").disabled = false; draw(); } } catch (e) {} }
+/* whether Mogul swears in everyday talk is kept there too */
+function setCuss() {
+  const on = $("cuss").checked; favWait++;
+  favRun = favRun.then(() => voiceAsk({ do: "cuss", on })).then(() => toast(on ? "Mogul cusses in everyday talk" : "Mogul only cusses in roasts"), () => { $("cuss").checked = !on; toast("Couldn’t save that. Try again.", true); }).then(() => { favWait--; });
+}
 
 async function refresh() { if (saving || document.hidden) return; const n = edits; try { const j = await ask({ do: "get" }); if (n === edits && !saving) take(j); } catch (e) { if (!st) $("online").lastElementChild.textContent = "Couldn’t connect. Trying again."; } }
 
@@ -180,6 +185,7 @@ else {
   $("pages").innerHTML = Object.entries(PAGES).map(([k, n]) => `<button type="button" data-p="${k}">${n}</button>`).join("");
   $("hide").innerHTML = ["weather", "calendar", "ski"].map((p) => `<label class="sw">${PAGES[p]}<input type="checkbox" role="switch" data-p="${p}"></label>`).join("");
   $("hide").onchange = () => save({ hide: [...document.querySelectorAll("#hide input")].filter((x) => !x.checked).map((x) => x.dataset.p) });
+  $("cuss").onchange = setCuss;
   $("live").onchange = () => save({ live: $("live").checked });
   $("volrow").hidden = $("voices").hidden = !CONFIG.voiceUrl;
   draw(); refresh(); hello(); if (CONFIG.voiceUrl) loadFavorites(); poll = setInterval(refresh, 6000); document.addEventListener("visibilitychange", () => { refresh(); hello(); if (CONFIG.voiceUrl) loadFavorites(); });

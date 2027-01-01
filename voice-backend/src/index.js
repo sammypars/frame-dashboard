@@ -141,7 +141,11 @@ export class Room extends DurableObject {
     else if (q?.do === "sample" && known(q.voice)) {
       if (q.here) return this.sample(q.voice); /* to listen on the phone */
       if (this.remotes().length) { const sound = await this.sample(q.voice); if (this.talking) throw new Oops(409, "Mogul is talking. Try again in a moment."); this.tell({ type: "sample", fx: VOICES[q.voice].fx }, this.remotes()); this.tell(sound, this.remotes()); }
-    } else if (q?.do === "voices") return { favorites: (await this.ctx.storage.get("favorites")) || [] };
+    } else if (q?.do === "voices") return { favorites: (await this.ctx.storage.get("favorites")) || [], cuss: await this.cuss() };
+    else if (q?.do === "cuss" && typeof q.on === "boolean") {
+      await this.ctx.storage.put("cuss", q.on); this.ctx.waitUntil(this.ready().catch((e) => console.error("ready: " + e.message)));
+      return { cuss: q.on };
+    }
     else if (q?.do === "favorite" && known(q.voice)) {
       const list = ((await this.ctx.storage.get("favorites")) || []).filter((v) => v !== q.voice && known(v)); if (q.on === true) list.push(q.voice);
       await this.ctx.storage.put("favorites", list); return { favorites: list };
@@ -174,15 +178,16 @@ export class Room extends DurableObject {
   }
   /* everything Claude is told apart from the time, with what changes least first */
   facts(training, calendar, outside) { return [trainingNotes(training), calendarNotes(calendar), weatherNotes(outside)]; }
+  async cuss() { return (await this.ctx.storage.get("cuss")) !== false; }
   able() { return this.frames().some((w) => w.deserializeAttachment()?.mogul); }
   /* Has Claude read all of that before anyone asks. Only when something changed, or it is about to be forgotten, and not at night */
   async ready(always) {
     const hour = +new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" });
     if (!this.env.ANTHROPIC_API_KEY || (!always && (hour < 6 || hour >= 22))) return;
-    const [t, c, o] = await Promise.all(["training", "calendar", "outside"].map((k) => this.ctx.storage.get(k))), facts = this.facts(t, c, o), able = this.able();
-    const id = await hash(JSON.stringify([start(this.env, able), facts])), last = await this.ctx.storage.get("ready");
+    const [t, c, o] = await Promise.all(["training", "calendar", "outside"].map((k) => this.ctx.storage.get(k))), facts = this.facts(t, c, o), able = this.able(), cuss = await this.cuss();
+    const id = await hash(JSON.stringify([start(this.env, able, cuss), facts])), last = await this.ctx.storage.get("ready");
     if (last?.id === id && Date.now() - last.at < READY_FOR) return;
-    const began = Date.now(), u = await warm(this.env, facts, able); await this.ctx.storage.put("ready", { id, at: Date.now() });
+    const began = Date.now(), u = await warm(this.env, facts, able, cuss); await this.ctx.storage.put("ready", { id, at: Date.now() });
     await this.ctx.storage.put("readied", { took: Date.now() - began, fresh: (u?.input_tokens || 0) + (u?.cache_creation_input_tokens || 0), known: u?.cache_read_input_tokens || 0 });
   }
   /* the workouts, meters and league standings, kept fresh for questions and sent to frames that have the page */
@@ -262,7 +267,7 @@ export class Room extends DurableObject {
       /* he can start on the first sentence before the rest is written */
       let whole, speaking = null; const text$ = new Promise((r) => { whole = r; });
       const talk = () => { speaking ||= this.speak(id, text$, voice, start, flow).then(() => { lap("spoken"); console.log("took " + JSON.stringify(took)); }); this.ctx.waitUntil(speaking); };
-      try { said = await answer(this.env, this.facts(training, calendar, outside), nowNote(calendar, training), turns, question, { able, mood, early, took }); }
+      try { said = await answer(this.env, this.facts(training, calendar, outside), nowNote(calendar, training), turns, question, { able, cuss: await this.cuss(), mood, early, took }); }
       catch (e) { whole(""); console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
       const { text } = said;
       await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);
