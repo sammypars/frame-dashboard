@@ -46,6 +46,7 @@ Turn him off in Settings on the frame. `config.js` sets his season, how often he
 The screen fades from 8 PM, goes off at 9 PM and comes back at 7 AM. A tap at night brings it back until 10 minutes after the last touch. An answer from Claude or a ringing timer lights it only while it's up.
 The moon button at the bottom right turns the screen off until it's tapped, or until 7 AM. After a tap between 8 PM and 7 AM it goes off again after 20 minutes. Mogul can do both: ask him to go to sleep, or to wake up.
 On the frame itself, a small app called Frame Light (`frame-light/`) also turns the real backlight off while the page is black, and starts by itself with the frame, because it's also the home screen that opens the dashboard (it replaced Frame Starter, which is still installed but turned off). If the page stops talking to it for a minute, the light comes back on. To remove it: `adb shell pm enable com.sammy.framestart`, then `adb shell pm uninstall com.sammy.framelight`, then restart the frame. Without it the page still goes black.
+The sun button next to the moon opens a brightness slider, from 10% to 100% of the frame's own brightness. After 8 PM what you pick holds until the screen goes off. The next morning starts at the brightness you picked in the daytime.
 The times and brightness are under `night` in `config.js`, and `night.js` does the work.
 
 ## Training
