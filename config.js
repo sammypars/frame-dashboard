@@ -81,11 +81,14 @@ const CONFIG = {
     women: {
       pandora: "British, calm and breathy", theia: "Australian, expressive", amalthea: "Filipino, young and cheerful", janus: "Southern, smooth",
       helena: "Raspy and friendly", delia: "Young, casual and breathy", cora: "Melodic and caring", aurora: "Cheerful and lively",
+      phoebe: "Warm and lively", cordelia: "Young and warm", juno: "Melodic and breathy", harmonia: "Calm and confident",
+      vesta: "Expressive and patient", iris: "Young and cheerful",
       asteria: "American", luna: "American", stella: "American", hera: "American", athena: "British"
     },
     men: {
       draco: "British, warm and deep", hyperion: "Australian, warm", apollo: "Casual and confident", aries: "Warm and lively",
       jupiter: "Deep and expressive", hermes: "Expressive", pluto: "Deep and calm", atlas: "Older and upbeat",
+      mars: "Smooth and deep", odysseus: "Calm and smooth",
       orion: "American", arcas: "American", perseus: "American", orpheus: "American", zeus: "American", helios: "British", angus: "Irish"
     },
     others: {

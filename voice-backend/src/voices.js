@@ -6,6 +6,7 @@ const two = { two: true };
 export const VOICES = {
   asteria: {}, luna: {}, stella: {}, hera: {}, athena: {}, orion: {}, arcas: {}, perseus: {}, orpheus: {}, zeus: {}, helios: {}, angus: {},
   pandora: two, theia: two, amalthea: two, janus: two, helena: two, delia: two, cora: two, aurora: two,
+  phoebe: two, cordelia: two, juno: two, harmonia: two, vesta: two, iris: two, mars: two, odysseus: two,
   draco: two, hyperion: two, apollo: two, aries: two, jupiter: two, hermes: two, pluto: two, atlas: two,
   bolt: { as: "orion", fx: "robot" }, nova: { as: "athena", fx: "android" }, titan: { as: "zeus", fx: "giant" }, pip: { as: "stella", fx: "tiny" },
   zorp: { as: "arcas", fx: "alien" }, dusty: { as: "perseus", fx: "radio" }, wisp: { as: "luna", fx: "ghost" }, swarm: { as: "hera", fx: "swarm" }
