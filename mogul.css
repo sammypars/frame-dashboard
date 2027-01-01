@@ -27,7 +27,7 @@
 @keyframes mgSteam{from{opacity:0;transform:translateY(8px)}50%{opacity:.8}to{opacity:0;transform:translateY(-6px)}}
 
 /* poses. Give a looping animation only to a pose that shows it: a hidden one still keeps the frame drawing at full speed */
-.mg .shov,.mg .rak,.mg .mop,.mg .bag,.mg .can,.mg .skis,.mg .brd{display:none}.mg.p-shovel .shov,.mg.p-rake .rak,.mg.p-mop .mop,.mg.p-bag .bag,.mg.p-can .can,.mg.p-skis .skis,.mg.p-board .brd,.mg.p-can .can .spl{display:inline}
+.mg .bik,.mg .skb,.mg .shov,.mg .rak,.mg .mop,.mg .bag,.mg .can,.mg .skis,.mg .brd{display:none}.mg.p-shovel .shov,.mg.p-rake .rak,.mg.p-mop .mop,.mg.p-bag .bag,.mg.p-can .can,.mg.p-skis .skis,.mg.p-board .brd,.mg.p-surfboard .brd,.mg.p-bike .bik,.mg.p-skateboard .skb,.mg.p-can .can .spl{display:inline}
 .mg.plow .lL{animation:mgLeg .52s ease-in-out infinite}.mg.plow .lR{animation:mgLeg .52s ease-in-out -.26s infinite}.mg.plow .bd{animation:mgBob .26s ease-in-out infinite alternate}
 .mg.plow .aL,.mg.scrub .aL{transform:translate(46px,-4px) rotate(-70deg)}.mg.plow .aR,.mg.scrub .aR,.mg.p-can .aR{transform:rotate(-30deg)}
 .mg.scrub.p-mop .mop{animation:mgMop .3s ease-in-out infinite alternate}.mg.scrub .bd{animation:mgWiggle .6s ease-in-out infinite}
@@ -181,3 +181,6 @@
 @keyframes mgDigB{from{transform:translateX(-1px)}to{transform:translateX(3px) rotate(1.500deg)}}
 @keyframes mgLoad{to{transform:scale(1.06,1.08)}}
 @keyframes mgTill{to{transform:translateY(-2px)}}
+/* built from something else, and what he rides over it */
+.it{--sn:#EAF2F5;--sn2:#C3D8E2}.it.m-dirt,.mg.p-m-dirt{--sn:#8A5F3C;--sn2:#674329}.it.m-sand,.mg.p-m-sand{--sn:#F0D9A2;--sn2:#D4B878}.it.m-wood,.mg.p-m-wood{--sn:#C08A54;--sn2:#8F6138}.it.m-leaves,.mg.p-m-leaves{--sn:#F2A33A;--sn2:#D9693A}
+.mg.p-bike .trk{display:none}.mg.p-bike.ride .wh{animation:lkRoll .5s linear infinite}.mg.p-skateboard svg{translate:0 -8px}.mg:is(.p-surfboard,.p-skateboard) .aL{transform:rotate(80deg)}.mg:is(.p-surfboard,.p-skateboard) .aR{transform:rotate(-80deg)}

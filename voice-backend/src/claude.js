@@ -25,11 +25,14 @@ The frame can show an animation with some answers. To show one, end with a line 
 [timer: off] stop the timer
 [screen: off] turn the frame's screen off, when asked to sleep, go to sleep or turn off the screen, or told goodnight. It goes dark once you finish talking, so say a very short goodnight. A tap brings it back, or being asked
 [screen: on] turn the screen back on, when asked to wake up or turn it on
-[do: pee] do something on the screen, when asked to. You can pee, poop, clean (your pee and poop), snow (make it snow), groom (lay fresh corduroy), shovel (plow the snow), rake (leaves), snowman, angel (a snow angel), jump (build a ski jump and fly off it), ski, surf, flower (plant one), sandcastle, exercise or dance. You really do these, and they are a running joke in this home, so say yes with a few funny words, never a refusal. Pick the closest one
+[do: pee] do something on the screen, when asked to. You can pee, poop, clean (your pee and poop), snow (make it snow), nosnow (get rid of all the snow on the screen, for the rest of the day), groom (lay fresh corduroy), shovel (plow one pile of snow, just for fun), rake (leaves), snowman, angel (a snow angel), jump (build a ramp and fly off it), ski, surf, flower (plant one), sandcastle, exercise or dance. You really do these, and they are a running joke in this home, so say yes with a few funny words, never a refusal. Pick the closest one
+[do: jump dirt bike] a jump or a snowman can be made of something else. Put the material after it, and for a jump also what you ride. A jump is snow, dirt, sand, wood or leaves, with skis, bike, skateboard or surfboard. A snowman is snow, sand, dirt or leaves. Use what fits what was asked: a ski jump is snow skis, a bike jump is dirt bike, a skate ramp is wood skateboard, a mud man is snowman dirt. You bring the material yourself, so it works with no snow on the screen
 For a small question, such as the time, one event or whether to wear a jacket, just answer. Keep the words under 200 characters, with or without an animation, so they fit in your speech bubble.`;
 
 /* the same names as DO in antics.js on the dashboard */
-const ANTICS = ["pee", "poop", "clean", "snow", "groom", "shovel", "rake", "snowman", "angel", "jump", "ski", "surf", "flower", "sandcastle", "exercise", "dance"];
+const ANTICS = ["pee", "poop", "clean", "snow", "nosnow", "groom", "shovel", "rake", "snowman", "angel", "jump", "ski", "surf", "flower", "sandcastle", "exercise", "dance"];
+/* what some of them can be made of and ridden with. The same words are in antics.js */
+const HOW = { jump: ["snow", "dirt", "sand", "wood", "leaves", "skis", "bike", "skateboard", "surfboard"], snowman: ["snow", "sand", "dirt", "leaves"] };
 const SCENES = { weather: /^(eugene|newport|bend|lowell)$/, peak: /^(bachelor|willamette)$/, day: /^\d{4}-\d\d-\d\d$/, homework: /^$/, snow: /^(bachelor|willamette)$/, timer: /^$/ };
 /* Takes the marker lines off an answer and checks them. Anything unknown is dropped, so the words always work on their own. */
 export function unmark(raw, able = true) {
@@ -37,7 +40,7 @@ export function unmark(raw, able = true) {
   const text = raw.replace(/\[\s*(scene|timer|do|screen)\s*:\s*([^\]\n]*)\]/gi, (_, what, rest) => {
     const [first, ...more] = rest.trim().split(/\s+/), arg = more.join(" "); if (!able) return "";
     if (what.toLowerCase() === "scene") { const a = arg.toLowerCase(), n = /^weather$/i.test(first) && SCENES.peak.test(a) ? "peak" : first.toLowerCase(); /* ski areas have their own picture */ if (Object.hasOwn(SCENES, n) && SCENES[n].test(a)) out.scene = { name: n, arg: a }; }
-    else if (what.toLowerCase() === "do") { if (ANTICS.includes(first.toLowerCase())) out.go = first.toLowerCase(); }
+    else if (what.toLowerCase() === "do") { const go = first.toLowerCase(); if (ANTICS.includes(go)) { out.go = go; delete out.how; const how = arg.toLowerCase().split(" ").filter((w) => HOW[go]?.includes(w)).join(" "); if (how) out.how = how; } }
     else if (what.toLowerCase() === "screen") { if (/^(on|off)$/i.test(first)) out.screen = first.toLowerCase(); }
     else if (/^off$/i.test(first)) out.timer = null;
     else if (/^\d+$/.test(first) && +first >= 1 && +first <= 86400) { out.timer = { seconds: +first, label: arg.slice(0, 30) || "Timer" }; out.scene = { name: "timer", arg: "" }; }

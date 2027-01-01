@@ -102,6 +102,10 @@ try {
     const got = [f("Mt. Bachelor got six inches. The"), f("It starts at 3.5 miles or 5 p.m. today. Go"), f("Short. But this one is not. Ok"), f("Not finished"), f("Ten minutes, starting now.\n[timer: 600 Pasta]"), f("[scene: x] a sentence here. b")];
     is("the first sentence is found", got.join("|") === "Mt. Bachelor got six inches.|It starts at 3.5 miles or 5 p.m. today.|Short. But this one is not.||Ten minutes, starting now.|", got);
   }
+  {
+    const { unmark: u } = await import("../src/claude.js"), got = ["jump dirt bike", "jump lava bike", "snowman sand", "nosnow", "poop dirt", "jump"].map((d) => { const o = u(`Ok.\n[do: ${d}]`); return o.go + ":" + (o.how || ""); });
+    is("what to build with is sent too, and made-up materials are dropped", got.join("|") === "jump:dirt bike|jump:bike|snowman:sand|nosnow:|poop:|jump:", got);
+  }
   /* Mogul: animations and timers only go to a frame that knows them */
   const pick = () => ws.got.find((x) => x.type === "answer"), system = async () => (await log()).find((x) => x.claude).claude.system;
   await mode("scene"); await log(); ws.got.length = 0; a = await typed("Weather?"); await wait(200);

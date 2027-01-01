@@ -171,7 +171,7 @@ const Mogul = (() => {
     const html = m.scene && SCENES[m.scene.name] && SCENES[m.scene.name](m.scene.arg, m);
     if (html) { M.open = true; M.talk = ""; ans.hidden = true; hush(); show(m.scene.name, html); return true; }
     if (m.text.length > 240) { leave(); return false; }
-    shut(); tell(m.text, m.text.length > 130 ? "long" : "", "yap"); if (Object.hasOwn(A.DO, m.go || "")) act(m.go); return true;
+    shut(); tell(m.text, m.text.length > 130 ? "long" : "", "yap"); if (Object.hasOwn(A.DO, m.go || "")) act(m.go, m.how); return true;
   }
   function doneTalking() { if (!M.open || M.scene) return; M.talk = ""; pose(M.free ? "idle" : M.pose); }
   function leave() { M.open = false; M.talk = ""; M.mood = ""; ans.hidden = true; shut(); sync(); if (M.free) { if (alive()) settle(); } else pose(M.pose); }

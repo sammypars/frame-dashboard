@@ -6,6 +6,8 @@ const Sky = (() => {
   const back = $("sky"), fall = $("skyfall"), HOUR = 36e5;
   const ask = DEMO ? new URLSearchParams(location.search) : new Map(); /* to see one: ?demo&sky=61, and &skynight for after dark */
   const rnd = (i, k) => { const v = Math.sin((i + 1) * k) * 9999; return v - Math.floor(v); };
+  /* he can be told to get rid of the snow. Then it stays gone for the rest of the day, even if it is still snowing outside */
+  const cleared = () => store.get("noSnow", "") === today(), dry = (w) => (cleared() && (w.kind === "snow" || w.lying) ? { ...w, kind: w.kind === "snow" ? "cloud" : w.kind, lying: false } : w);
   let now = { kind: "", day: true, heavy: 1, storm: false, lying: false }, still = false, drawn = "", falling = "";
 
   /* ---------- what it is doing outside ---------- */
@@ -63,12 +65,14 @@ const Sky = (() => {
     const main = S.screen === 0, key = now.kind ? [main, ...Object.values(now)].join() : ""; if (key !== drawn) { drawn = key; back.innerHTML = key ? scene(main) : ""; }
     drops();
   }
-  function look() { const was = now.lying; now = read(); safe(draw); if (was !== now.lying) dispatchEvent(new Event("ground")); }
+  function look() { const was = now.lying; now = dry(read()); safe(draw); if (was !== now.lying) dispatchEvent(new Event("ground")); }
   addEventListener("weather", look); addEventListener("screen", () => safe(draw)); setInterval(look, 60000);
-  now = read(); safe(draw);
+  now = dry(read()); safe(draw);
   return {
     /* true when there is snow on the ground outside */
     get snowy() { return now.lying; }, get wet() { return now.kind === "rain"; }, get now() { return now; },
+    /* true = no snow for the rest of today, false = let it be */
+    clear(yes) { store.set("noSnow", yes ? today() : ""); look(); },
     /* hold everything still while the screen is off or something covers it */
     hold(yes) { if (yes === still) return; still = yes; safe(draw); }
   };
