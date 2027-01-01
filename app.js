@@ -92,7 +92,7 @@ function headline(w, i0) {
   return kind(w.current.weather_code)[1];
 }
 const setCity = (k) => { S.city = k; safe(drawWx); };
-function drawWeather() { safe(drawHomeWx); safe(drawToday); safe(drawWx); safe(drawStale); }
+function drawWeather() { safe(drawHomeWx); safe(drawToday); safe(drawWx); safe(drawStale); dispatchEvent(new Event("weather")); }
 function nowIndex(w) { const n = local().slice(0, 13); return Math.max(0, w.hourly.time.findIndex((t) => t.startsWith(n))); }
 function drawHomeWx() {
   const w = S.wx[CONFIG.homeCity], name = CONFIG.cities[CONFIG.homeCity].name;

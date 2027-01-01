@@ -49,7 +49,7 @@ const Mogul = (() => {
     if (M.prop) return M.prop;
     const w = S.wx[CONFIG.homeCity]; if (!w || /^(climb|float|blast|pee|ride|lift|carve|tuck)/.test(M.pose)) return "";
     const k = kind(w.current.weather_code)[0];
-    return k === "rain" && (M.pose === "idle" || M.pose === "sit") ? "umbrella" : k === "snow" && season() === "winter" ? "goggles" : k === "sun" && w.current.is_day && season() === "summer" ? "shades" : "";
+    return k === "rain" && (M.pose === "idle" || M.pose === "sit") ? "umbrella" : k === "snow" ? "goggles" : k === "sun" && w.current.is_day && season() === "summer" ? "shades" : "";
   }
   const onMenu = (x) => x > 306 && x < 950; /* the page buttons are in the middle of the floor */
   function pose(p, face) {
@@ -186,14 +186,15 @@ const Mogul = (() => {
   function sync() {
     const v = seen(), a = alive(); el.hidden = !v; $("mfall").hidden = !v; if (!v) { hush(); ans.hidden = true; } clearInterval(blinks);
     if (v) blinks = setInterval(() => { if (M.pose === "sleep") return; mg.classList.add("blink"); setTimeout(() => mg.classList.remove("blink"), 150); }, 5200);
-    if (!isOn()) { $("mmess").innerHTML = ""; A.clear(); }
+    Sky.hold(!!S.dark || document.hidden || !!M.scene); if (!isOn()) { $("mmess").innerHTML = ""; A.clear(); }
     if (a && !M.alive) { put(150, FLOOR, 0); M.spot = "floor"; M.prop = ""; pose("still"); rest(4); clearInterval(chores); chores = setInterval(weather, 60000); setTimeout(weather, 0); }
     if (!a && M.alive) { clearTimeout(timer); clearInterval(chores); put(M.x, M.y, 0); }
     M.alive = a;
   }
-  /* the snow or leaves lying on every page */
-  let was2 = season();
-  function weather() { if (season() !== was2) { was2 = season(); A.clear(); } if (A.wet() && isOn()) A.settle(); }
+  /* what lies on every page: snow while there is some outside, or leaves in fall */
+  let was2 = A.ground();
+  function weather() { const g = A.ground(); if (g !== was2) { if (was2) A.clear(); was2 = g; } if (A.wet() && isOn()) A.settle(); }
+  addEventListener("ground", weather);
   let taps = [];
   el.onclick = () => {
     if (M.open) return; taps = [...taps.filter((t) => Date.now() - t < 3000), Date.now()]; if (taps.length === 3) { taps = []; act(pick(["pee", "poop"])); return; } /* three quick taps and he has to go */

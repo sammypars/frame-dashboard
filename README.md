@@ -38,9 +38,13 @@ To check the frame's speaker, hold the clock for a second and tap Test sound.
 ## Mogul
 Mogul is the little assistant on every page: a small snowcat (`mogulLook` in `config.js`, drawn in `looks.js`). He drives, climbs, naps from 9 PM to 7 AM, and dresses for the season and the weather. Short answers come up in his bubble, and the weather, your day, homework, new snow and timers get a full-screen animation (`scenes.js`). Answers over about 240 characters use the big page.
 He gets grumpy after a day without a question, and annoyed after six questions in 15 minutes. Those rules are in both `mogul.js` and `voice-backend/src/mood.js`, so change both.
-He is always up to something, and `antics.js` has all of it: snowmen, skiing, snow angels, flowers, sandcastles, surfing, raking and more, by season. In winter and fall, snow or leaves lie beside the page buttons, and come back within two minutes after he clears them. In winter, snow also lies on the numbers and panels (`ledges.js`). Nothing falls unless he is asked to make it snow, because it slowed the frame down. He keeps going while he answers.
+He is always up to something, and `antics.js` has all of it: snowmen, skiing, snow angels, flowers, sandcastles, surfing, raking and more, by season. When there's snow outside, and in fall, snow or leaves lie beside the page buttons, and come back within two minutes after he clears them. Snow also lies on the numbers and panels (`ledges.js`). If he is asked to make it snow, it melts after 10 minutes. He keeps going while he answers.
 He takes a bathroom break about every half hour to an hour, or when tapped three times quickly. Pee and poop disappear after 1 to 5 minutes (`mogulBreaks` in `config.js`, 0 = never), or when he is told to clean up. He can be asked to do any of these.
 Turn him off in Settings on the frame. `config.js` sets his season, how often he moves, his bedtime and how many snowflakes fall (`flakes`: more than about 14 is choppy on the frame).
+
+## The weather behind the page
+`sky.js` draws the real weather in Home's city behind every page: sun, clouds, fog, rain, snow, lightning, and the moon and stars after dark. It uses the same forecast as the words on Home, checked every 15 minutes. It's bold beside the clock on Home and faint in the corner elsewhere. Snow lies on the numbers and the floor only while it's snowing outside, or for some hours after if it stays cold, and Mogul only plays in it then.
+To see one, add `?demo&sky=` and a weather code to the address: 0 sun, 2 partly cloudy, 3 cloudy, 45 fog, 63 rain, 73 snow, 95 thunderstorm. Add `&skynight` for after dark. To turn it off, set `sky` to false in `config.js`.
 
 ## Night and sleep
 The screen fades from 8 PM, goes off at 9 PM and comes back at 7 AM. A tap at night brings it back until 10 minutes after the last touch. An answer from Claude or a ringing timer lights it only while it's up.

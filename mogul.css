@@ -12,6 +12,9 @@
 .it.man .s1,.it.man .s2,.it.man .s3{opacity:0;transition:opacity .25s,transform .25s;transform:translateY(-14px)}.it.man.s1 .s1,.it.man.s2 .s2,.it.man.s3 .s3{opacity:1;transform:none}
 #mbank .bank{position:absolute;bottom:0;height:40px;pointer-events:none;transform:scaleY(0);transform-origin:50% 100%}#mbank svg{display:block}
 .ledge{position:absolute;top:0;width:0;height:0;pointer-events:none;z-index:1}.ledge svg{position:absolute;overflow:hidden}
+/* the weather outside (sky.js) */
+#sky{position:absolute;inset:0;pointer-events:none}#sky svg{display:block}
+#skyfall i{position:absolute;top:0;border-radius:3px;background:#8FD6F2;opacity:.6;pointer-events:none;will-change:transform;animation:scFall linear infinite}#skyfall i.rain{rotate:4deg}#skyfall i.snow{border-radius:50%;background:#EAF2F5;opacity:.75}
 #mfall i{position:absolute;top:0;border-radius:50%;opacity:.75;pointer-events:none;will-change:transform;animation:scFall linear infinite backwards}
 @keyframes mgGrow{from{transform:scale(.6,0)}}
 @keyframes mgBurst{0%{transform:none}30%{transform:scale(1.5,1.5) translateY(-16px)}100%{transform:scale(1.35,.6)}}
@@ -157,7 +160,7 @@
 @keyframes scFall{from{transform:translate3d(0,-60px,0)}to{transform:translate3d(var(--dx,-40px),860px,0)}}
 @keyframes scSpin{to{transform:rotate(360deg)}}
 @keyframes scHop{0%,100%{transform:none}50%{transform:translateY(var(--arc,-60px))}}
-@media (prefers-reduced-motion:reduce){.mg *,#mfall i,#mbub,#scene,#scene *{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.mg *,#mfall i,#skyfall i,#mbub,#scene,#scene *{animation:none!important}}
 
 /* the snowcat: same poses, on tracks */
 .mg{--fk:#0A1014;--fp:var(--b);--sn:#EAF2F5;--sn2:#C3D8E2}
