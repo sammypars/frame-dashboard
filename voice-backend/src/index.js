@@ -1,11 +1,11 @@
 /* The private part of the voice assistant. The phone sends a recording here, and the frame gets the answer.
    Setup steps are in README.md. */
 import { DurableObject } from "cloudflare:workers";
-import { answer } from "./claude.js";
+import { answer, warm } from "./claude.js";
 import { moodOf } from "./mood.js";
 import { bachelor } from "./bachelor.js";
 import { VOICES, known } from "./voices.js";
-import { loadCalendar, loadOutside, notes } from "./facts.js";
+import { calendarNotes, loadCalendar, loadOutside, nowNote, weatherNotes } from "./facts.js";
 import { loadTraining, publicKey, trainingNotes } from "./training.js";
 
 const MAX_AUDIO = 1_500_000;          // about 45 seconds of 16 kHz sound
@@ -13,6 +13,7 @@ const KNOWN_FOR = 10 * 60_000;        // how long a phone's key is trusted befor
 const QUICK_FOR = 24 * 60 * 60_000;   // the same for the remote, which checks again in the background
 const CHAT_FOR = 10 * 60_000;         // follow-up questions work for this long
 const OUTSIDE_FOR = 10 * 60_000, CALENDAR_FOR = 15 * 60_000, TRAINING_FOR = 5 * 60_000;
+const READY_FOR = 45 * 60_000;         // Claude remembers the notes it has read for an hour
 const OUTSIDE_OK = 2 * 60 * 60_000;    // weather this old still answers a question, while newer weather loads for the next one
 
 /* an error whose words are fine to show on a screen */
@@ -50,7 +51,7 @@ export class Room extends DurableObject {
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/frame") return this.connect(request);
-    if (path === "/speed") return Response.json((await this.ctx.storage.get("speeds")) || [], { headers: cors(this.env) });
+    if (path === "/speed") return Response.json({ ready: (await this.ctx.storage.get("readied")) || null, answers: (await this.ctx.storage.get("speeds")) || [] }, { headers: cors(this.env) });
     if (path === "/threshold-key") return Response.json(await publicKey(this.ctx.storage));
     let status = 200, body;
     try { body = await (path === "/live" ? this.live(request) : this.ask(request)); }
@@ -104,7 +105,7 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: mine, headers: { "Sec-WebSocket-Protocol": "frame" } });
   }
   /* how long each step of an answer took, in milliseconds. No words and no dates, so anyone may read it */
-  speed(t) { const out = { voice: t.reader, model: this.env.MODEL, letters: t.letters }; for (const k of ["checked", "heard", "sentence", "answered", "made"]) out[k] = t[k]; return { ...out, playing: t.voice, buffer: t.wait, gaps: t.gaps }; }
+  speed(t) { const out = { voice: t.reader, model: this.env.MODEL, letters: t.letters }; for (const k of ["checked", "heard", "sentence", "answered", "made", "first", "fresh", "known", "wrote", "searches"]) out[k] = t[k]; return { ...out, playing: t.voice, buffer: t.wait, gaps: t.gaps }; }
   /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
   async webSocketMessage(ws, m) {
     if (m === "forget") await this.ctx.storage.delete("phone");
@@ -169,6 +170,20 @@ export class Room extends DurableObject {
     const old = await this.ctx.storage.get("calendar"), tried = (await this.ctx.storage.get("calendarTried")) || 0;
     const late = Date.now() - Math.max(old?.at || 0, tried) > CALENDAR_FOR - 60_000; if (late) await this.ctx.storage.put("calendarTried", Date.now());
     await Promise.all([late && this.refreshCalendar(), this.refreshOutside().catch((e) => console.error("outside: " + e.message)), this.refreshTraining()]);
+    await this.ready().catch(async (e) => { console.error("ready: " + e.message); await this.ctx.storage.put("readied", { failed: e.status || "no answer" }); });
+  }
+  /* everything Claude is told apart from the time, with what changes least first */
+  facts(training, calendar, outside) { return [trainingNotes(training), calendarNotes(calendar), weatherNotes(outside)]; }
+  able() { return this.frames().some((w) => w.deserializeAttachment()?.mogul); }
+  /* Has Claude read all of that before anyone asks. Only when something changed, or it is about to be forgotten, and not at night */
+  async ready(always) {
+    const hour = +new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" });
+    if (!this.env.ANTHROPIC_API_KEY || (!always && (hour < 6 || hour >= 22))) return;
+    const [t, c, o] = await Promise.all(["training", "calendar", "outside"].map((k) => this.ctx.storage.get(k))), facts = this.facts(t, c, o), able = this.able();
+    const id = await hash(JSON.stringify([this.env.MODEL, this.env.THINK, able, facts])), last = await this.ctx.storage.get("ready");
+    if (last?.id === id && Date.now() - last.at < READY_FOR) return;
+    const began = Date.now(), u = await warm(this.env, facts, able); await this.ctx.storage.put("ready", { id, at: Date.now() });
+    await this.ctx.storage.put("readied", { took: Date.now() - began, fresh: (u?.input_tokens || 0) + (u?.cache_creation_input_tokens || 0), known: u?.cache_read_input_tokens || 0 });
   }
   /* the workouts, meters and league standings, kept fresh for questions and sent to frames that have the page */
   refreshTraining() {
@@ -238,7 +253,7 @@ export class Room extends DurableObject {
       if (now - (training?.at || 0) > TRAINING_FOR) this.ctx.waitUntil(this.refreshTraining());
       const turns = ((await this.ctx.storage.get("turns")) || []).filter((t) => now - t.at < CHAT_FOR).slice(-6);
 
-      const able = this.frames().some((w) => w.deserializeAttachment()?.mogul), voice = this.voice(new URL(request.url).searchParams.get("voice"));
+      const able = this.able(), voice = this.voice(new URL(request.url).searchParams.get("voice"));
       /* a frame that can play speech in two parts gets the first sentence while the rest is still being written */
       const split = this.frames().length > 0 && this.frames().every((w) => w.deserializeAttachment()?.parts); let said, start = null;
       /* and one that can play speech while it is still being made gets it bit by bit, unless an effect needs all of it first */
@@ -247,7 +262,7 @@ export class Room extends DurableObject {
       /* he can start on the first sentence before the rest is written */
       let whole, speaking = null; const text$ = new Promise((r) => { whole = r; });
       const talk = () => { speaking ||= this.speak(id, text$, voice, start, flow).then(() => { lap("spoken"); console.log("took " + JSON.stringify(took)); }); this.ctx.waitUntil(speaking); };
-      try { said = await answer(this.env, notes(outside, calendar) + "\n\n" + trainingNotes(training), turns, question, { able, mood, early }); }
+      try { said = await answer(this.env, this.facts(training, calendar, outside), nowNote(calendar, training), turns, question, { able, mood, early, took }); }
       catch (e) { whole(""); console.error(e); throw new Oops(502, e.plain || "Couldn’t reach Claude. Try again."); }
       const { text } = said;
       await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);

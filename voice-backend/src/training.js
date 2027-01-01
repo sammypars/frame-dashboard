@@ -35,7 +35,7 @@ const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd",
 export function trainingNotes(t, now = Date.now()) {
   if (!t) return "Training from Threshold: not loaded yet.";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(now), best = t.bests || [], two = best.find((b) => b.distance === 2000), { days, league: g } = t.page;
-  const L = [`Sammy's training, from the Threshold rowing app, checked ${new Date(t.at).toLocaleString("en-US", { timeZone: ZONE, dateStyle: "medium", timeStyle: "short" })}. Sammy is the "you" here.`];
+  const L = [`Sammy's training, from the Threshold rowing app. Sammy is the "you" here.`];
   if (best.length) L.push("Best times: " + best.map((b) => `${b.distance % 1000 ? b.distance + " m" : b.distance / 1000 + "k"} ${time(b.seconds)} (${named(b.set_at, { month: "short", day: "numeric", year: "numeric" })})`).join(", ") + "." + (two ? ` "2k+18" in a workout means a 500 m split 18 seconds slower than the 2k split, which is ${time(two.seconds / 4)}, so ${time(two.seconds / 4 + 18)}.` : ""));
 
   L.push("", "Workouts planned:");

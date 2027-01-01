@@ -28,6 +28,7 @@ globalThis.fetch = async (input, init) => {
   if (u.hostname === "api.anthropic.com") {
     const b = await q.json(); log.push({ claude: b, beta: q.headers.get("anthropic-beta") });
     if (mode === "badkey") return J({ type: "error", error: { type: "authentication_error", message: "no" } }, 401);
+    if (b.max_tokens === 0) return J({ id: "msg_0", type: "message", role: "assistant", model: b.model, content: [], stop_reason: "max_tokens", usage: { input_tokens: 9, output_tokens: 0 } });
     const M = (content, stop_reason = "end_turn") => sse({ id: "msg_1", type: "message", role: "assistant", model: b.model, content, stop_reason, usage: { input_tokens: 1, output_tokens: 1 } });
     if (mode === "refusal") return M([], "refusal");
     if (mode === "scene") return M([{ type: "text", text: "Snowing, obviously. I had a hand in it.\n[scene: weather bend]" }]);
@@ -68,6 +69,8 @@ export class Room extends Real {
   async fetch(q) {
     const u = new URL(q.url);
     if (u.pathname === "/__log") return Response.json(log.splice(0));
+    if (u.pathname === "/__forget") { await this.ctx.storage.delete("ready"); return new Response("ok"); }
+    if (u.pathname === "/__ready") { await this.ready(true); return new Response("ok"); }
     if (u.pathname === "/__mode") { mode = u.searchParams.get("m"); return new Response("ok"); }
     if (u.pathname === "/__count") { await this.ctx.storage.put("count", { day: day(0), n: +u.searchParams.get("n") }); return new Response("ok"); }
     return super.fetch(q);

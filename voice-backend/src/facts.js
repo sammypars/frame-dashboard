@@ -28,8 +28,14 @@ export async function loadOutside() {
   return out;
 }
 
-export function notes(outside = {}, calendar, now = Date.now()) {
-  const L = [`Now: ${new Date(now).toLocaleString("en-US", { timeZone: ZONE, dateStyle: "full", timeStyle: "short" })}`];
+const clock = (ms) => new Date(ms).toLocaleTimeString("en-US", { timeZone: ZONE, timeStyle: "short" });
+/* the few words that change all the time, kept apart so that everything else can be read by Claude ahead of a question */
+export function nowNote(calendar, training, now = Date.now()) {
+  return `Now: ${new Date(now).toLocaleString("en-US", { timeZone: ZONE, dateStyle: "full", timeStyle: "short" })}.${calendar?.at ? ` Calendar checked at ${clock(calendar.at)}.` : ""}${training?.at ? ` Training checked ${new Date(training.at).toLocaleString("en-US", { timeZone: ZONE, dateStyle: "medium", timeStyle: "short" })}.` : ""}`;
+}
+
+export function weatherNotes(outside = {}, now = Date.now()) {
+  const L = [];
   const hourNow = new Date(now).toLocaleString("sv-SE", { timeZone: ZONE }).slice(0, 13).replace(" ", "T");
   if (Array.isArray(outside.weather)) outside.weather.forEach((w, i) => {
     const c = w.current, d = w.daily, h = w.hourly, at = Math.max(0, h.time.findIndex((t) => t.startsWith(hourNow)));
@@ -45,10 +51,15 @@ export function notes(outside = {}, calendar, now = Date.now()) {
     L.push("", `${name} snow report${s.snow_report?.date ? " from " + s.snow_report.date : ""}: ${inch(c["24_hour"])} in 24 hours, ${inch(c["48_hour"])} in 48 hours, ${inch(c["7_day"])} in 7 days, base ${inch(s.snow_report?.base_depth)}.`);
     if (lifts.length) L.push(`Lifts open: ${open.length} of ${lifts.length}${open.length ? ` (${open.map((l) => l.name).join(", ")})` : ""}.`);
   });
+  return L.join("\n").trim();
+}
+
+export function calendarNotes(calendar, now = Date.now()) {
+  const L = [];
   if (calendar?.events) {
     const from = day(now), list = calendar.events.filter((e) => (e.a ? e.e > from : e.e.slice(0, 10) >= from)).sort((a, b) => (a.s < b.s ? -1 : 1)).slice(0, 80);
-    L.push("", `Calendar for the next two weeks, checked at ${new Date(calendar.at).toLocaleTimeString("en-US", { timeZone: ZONE, timeStyle: "short" })}. All-day events end the day before their end date.`);
+    L.push(`Calendar for the next two weeks. All-day events end the day before their end date.`);
     L.push(...(list.length ? list.map((e) => `- ${e.a ? `${e.s} to ${e.e}, all day` : `${e.s.replace("T", " ")} to ${e.e.slice(0, 10) === e.s.slice(0, 10) ? e.e.slice(11) : e.e.replace("T", " ")}`}: ${String(e.t).slice(0, 120)}${e.h ? ` (homework${e.k ? ", " + e.k : ""})` : ` (${e.c})`}`) : ["Nothing on it."]));
-  } else L.push("", "Calendar: not loaded yet. It can take a couple of minutes after a restart.");
+  } else L.push("Calendar: not loaded yet. It can take a couple of minutes after a restart.");
   return L.join("\n");
 }

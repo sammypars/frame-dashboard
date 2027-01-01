@@ -9,6 +9,7 @@
   "vars": {
     "SITE": "https://sammypars.github.io",
     "MODEL": "claude-haiku-5-5", // the quickest. "claude-sonnet-5-6" is sharper but slower, and costs far more
+    "THINK": "no",              // "yes" lets Haiku think before it answers, which is slower
     "TRAINING": "https://vnfrzqxuckrnbclikvla.supabase.co/functions/v1/frame-feed", // the Threshold app's read-only link. It only answers this backend
     "VOICE": "asteria",         // others: athena, luna, orion, arcas, zeus, helios
     "MAX_QUESTIONS": "60"       // a day, so a mistake can't run up a bill

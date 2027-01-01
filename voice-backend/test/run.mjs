@@ -41,15 +41,20 @@ try {
   a = await ask(new Uint8Array(64000).fill(82), { "Content-Type": "audio/wav" }); await wait(300);
   is("a recording gets an answer", a.status === 200 && a.question === "How much snow did Bachelor get?" && a.onFrame, a);
   is("the frame sees each step, then the sound", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,thinking,answer,sound,5000", ws.got);
-  l = await log(); const c = l.find((x) => x.claude); is("the phone's key is remembered", !l.some((x) => x.google), l);
-  const said = c.claude.messages.at(-1).content;
+  l = await log(); const c = l.find((x) => x.claude?.stream); is("the phone's key is remembered", !l.some((x) => x.google), l);
+  const said = [...c.claude.messages[0].content.map((x) => x.text), c.claude.messages.at(-1).content].join("\n");
   is("the answer is streamed", c.claude.stream === true);
   is("Claude is told the weather, snow and calendar", /31°F, snow/.test(said) && /6 in in 24 hours/.test(said) && /Lifts open: 1 of 2/.test(said) && /Dentist/.test(said) && /Essay draft \(homework, English 11\)/.test(said) && !/Old thing/.test(said), said);
   is("no keys are in what Claude sees", !JSON.stringify(c.claude).includes(FRAME) && !JSON.stringify(c.claude).includes(PHONE));
-  is("follow-ups remember the last question", c.claude.messages.length === 3 && c.claude.messages[0].content === "How deep is it?", c.claude.messages.length);
+  is("follow-ups remember the last question", c.claude.messages.length === 3 && c.claude.messages[0].content.at(-1).text === "How deep is it?" && /<question>/.test(c.claude.messages[2].content), c.claude.messages.length);
   is("model and effort are set, without the fallback that Haiku lacks", c.claude.model === "claude-haiku-5-5" && c.claude.output_config.effort === "low" && !("fallbacks" in c.claude) && !/server-side-fallback/.test(c.beta || ""), c);
   is("and the training: a day's meters and points, totals, workouts and standings", /12,000 m, 20\.5 points \| erg, 12,000 m, split 2:10/.test(said) && /Last 7 days: 12,000 m, 21\.5 points/.test(said) && /PM 2x20' \(2k\+18\)\. practice 17:30 to 19:00 at Boathouse/.test(said) && /1\. Red Oars 40/.test(said) && /so 2:18\./.test(said), said);
   if (process.env.SHOW) console.log(said);
+  await fetch(base + "/__ready"); await log(); /* settled */ await fetch(base + "/__ready"); is("the notes aren't read again when nothing changed", !(await log()).some((x) => x.claude));
+  const w = async () => { await fetch(base + "/__ready"); return (await log()).find((x) => x.claude?.max_tokens === 0)?.claude; };
+  const same = (x, y) => JSON.stringify([x.tools, x.system, x.thinking, x.output_config, x.messages[0].content.slice(0, 3)]) === JSON.stringify([y.tools, y.system, y.thinking, y.output_config, y.messages[0].content.slice(0, 3)]);
+  await fetch(base + "/__forget"); const early = await w(); is("what Claude reads ahead is the very same start a question has", early && !early.stream && early.messages.length === 1 && early.messages[0].content.length === 3 && same(early, c.claude), early);
+  is("the time and the changing parts come after it", !/Now: |checked/i.test(JSON.stringify(early.messages)) && /Now: /.test(c.claude.messages[2].content) && c.claude.thinking.type === "disabled", c.claude.messages[2]);
 
   ws.got.length = 0; const liv = async (b, h = {}) => { const r = await fetch(base + "/live", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, ...h }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   is("a wrong key can't change the frame", (await liv({ do: "show", page: "ski" }, { Authorization: "Bearer " + "b".repeat(32) })).status === 401 && !ws.got.length, ws.got);
@@ -86,7 +91,7 @@ try {
   ws.send("stream"); await wait(200); await log(); ws.got.length = 0; a = await typed("How much snow?"); await wait(500);
   is("speech is passed on bit by bit, in one go", ws.got.filter((x) => x.type !== "answer").map((x) => x.type || "b").join().replace(/(b,)+/g, "b,") === "thinking,sound,b,soundend" && ws.got.find((x) => x.type === "sound").stream === true && ws.got.filter((x) => x.byteLength).reduce((n, x) => n + x.byteLength, 0) === 10000, ws.got);
   ws.send("playing " + a.id + " 120"); ws.send("gaps " + a.id + " 1"); await wait(200); const h = await liv({ do: "hello" }); is("the phone can ask how long it took", h.took?.id === a.id && h.took.voice >= h.took.heard && h.took.words >= h.took.heard, h);
-  const sp = await (await fetch(base + "/speed", { headers: { Origin } })).json(); is("times are kept, without any words", sp.length === 1 && sp[0].gaps === 1 && sp[0].buffer === 120 && sp[0].voice === "asteria" && !/Bachelor|snow/i.test(JSON.stringify(sp)), sp);
+  const sp = await (await fetch(base + "/speed", { headers: { Origin } })).json().then((x) => x.answers); is("times are kept, without any words", sp.length === 1 && sp[0].gaps === 1 && sp[0].buffer === 120 && sp[0].voice === "asteria" && !/Bachelor|snow/i.test(JSON.stringify(sp)), sp);
   ws.got.length = 0; await fetch(base + "/ask?voice=bolt", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(300);
   is("a voice with an effect still comes whole", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,answer,sound,5000,sound,5000" && ws.got[2].fx === "robot", ws.got);
   await mode("search"); ws.got.length = 0; a = await typed("When is the game?"); await wait(300); l = (await log()).filter((x) => /aura/.test(x.ai)).map((x) => x.head);
@@ -110,7 +115,7 @@ try {
   await mode("break"); ws.got.length = 0; await typed("Mogul, clean up"); await wait(200); is("something to do is sent apart from the words", pick().go === "clean" && pick().text === "Finally, someone asked." && !pick().scene, pick());
   await mode("sleep"); ws.got.length = 0; await typed("Go to sleep"); await wait(200); is("the screen can be turned off by voice", pick().screen === "off" && pick().text === "Goodnight, then." && !pick().go, pick());
   await mode("odd"); ws.got.length = 0; await typed("x"); await wait(200); is("made-up markers are dropped", pick().text === "Hello there." && !pick().scene && !("timer" in pick()), pick());
-  is("many questions in a row make him annoyed", pick().mood === "annoyed" && /playfully annoyed/.test(await system()), pick());
+  is("many questions in a row make him annoyed", pick().mood === "annoyed" && /playfully annoyed/.test(JSON.stringify((await log()).find((x) => x.claude).claude.messages.at(-1))), pick());
   {
     const { moodOf } = await import("../src/mood.js"), now = Date.now(), h = 36e5;
     is("moods follow the rules", [moodOf([], now), moodOf([now - 2 * h], now), moodOf([now - 25 * h], now), moodOf([5, 4, 3, 2, 1].map((x) => now - x * 6e4), now)].join() === ",,mad,annoyed");
