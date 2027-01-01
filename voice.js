@@ -10,7 +10,7 @@ function vConnect() {
   let ws; try { ws = new WebSocket(CONFIG.voiceUrl.replace(/^http/, "ws") + "/frame", ["frame", "key." + l.key]); } catch (e) { console.warn("voice: " + e.message); return; }
   vws = ws; ws.binaryType = "arraybuffer";
   ws.onopen = () => {
-    vMisses = 0; vHeard = Date.now(); ws.send("remote"); ws.send("training"); ws.send("parts"); if (vFlows) ws.send("stream"); if (CONFIG.mogul && store.get("mogul", true)) ws.send("mogul"); /* he can do animations and timers */
+    vMisses = 0; vHeard = Date.now(); ws.send("remote"); ws.send("training"); if (CONFIG.usage) ws.send("usage"); ws.send("parts"); if (vFlows) ws.send("stream"); if (CONFIG.mogul && store.get("mogul", true)) ws.send("mogul"); /* he can do animations and timers */
     /* a dead Wi-Fi connection can look open, so check that something answers */
     clearInterval(vPing); vPing = setInterval(() => { if (Date.now() - vHeard > 75000) ws.close(); else if (ws.readyState === 1) ws.send("ping"); }, 25000);
   };
@@ -18,9 +18,16 @@ function vConnect() {
   ws.onclose = () => { if (vws !== ws) return; vws = null; clearInterval(vPing); vMisses++; vTimer = setTimeout(vConnect, Math.min(60, 2 ** Math.min(6, vMisses)) * 1000); };
 }
 
+/* the small counter in the top right corner: what Mogul's questions cost today and this month */
+function showUsage(u) {
+  const money = (n) => (n > 0 && n < .01 ? "under 1¢" : "$" + n.toFixed(2)), month = new Date(u.day + "T12:00").toLocaleDateString("en-US", { month: "long" });
+  $("usage").innerHTML = `Claude <b>${money(u.today)}</b> today · <b>${money(u.month)}</b> in ${month}`; $("usage").hidden = !CONFIG.usage;
+}
+
 function vTake(m) {
   if (m.type === "remote") { takeLive(m); return; }
   if (m.type === "training") { takeTraining(m.data); return; }
+  if (m.type === "usage") { showUsage(m); return; }
   if (m.type === "sample") { if (!vOpen()) { vQuiet(); VO.sound = "sample"; VO.fx = m.fx; } return; } /* never talks over an answer */
   if (m.timer !== undefined && m.type === "answer") safe(() => Timer.set(m.timer)); /* even if the answer was closed early */
   if (m.screen && m.type === "answer") safe(() => Night.ask(m.screen));
@@ -136,3 +143,4 @@ $("setsound").onclick = testSound;
 addEventListener("online", () => { vMisses = 0; if (!vws) vConnect(); });
 Timer.tick();
 vConnect();
+if (DEMO) showUsage({ day: new Date().toLocaleDateString("en-CA"), today: .04, month: 1.23 });

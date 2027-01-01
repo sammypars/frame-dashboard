@@ -64,6 +64,7 @@ const CONFIG = {
     sleepTapMinutes: 20 // the same, after the moon button turned it off. In the daytime it just stays on
   },
   remoteSeconds: 10,    // how often the frame checks for changes and messages from the phone
+  usage: true,          // the small counter of what Claude costs, in the top right corner. false hides it
   volume: 80,           // how loud Claude talks, 0 to 100. The sliders on the frame and phone win over this
   answerSeconds: 3,     // how long an answer stays up after Claude finishes talking
   mogul: true,          // the little assistant on every page. He can also be turned off in Settings on the frame

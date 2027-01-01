@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0A1014">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Home screen</title>
-<link rel="stylesheet" href="mogul.css?v=57">
+<link rel="stylesheet" href="mogul.css?v=58">
 <style>
 @font-face{font-family:Geist;src:url(fonts/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--bg:#0A1014;--ink:#EAF2F5;--mut:#93A7B3;--ice:#8FD6F2;--warm:#FFB27A;--line:#22303A;--surf:#1B2932}
@@ -184,6 +184,8 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 .sl input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ice) var(--v,80%),#33444F var(--v,80%))}
 .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border-radius:16px;background:var(--ink)}
 #vol{position:absolute;left:30px;top:736px}#vol:not(.open) input{display:none}#vol.open button{color:var(--ice)}
+/* what Claude costs */
+#usage{position:absolute;right:44px;top:7px;font-size:16px;line-height:20px;color:var(--mut);white-space:nowrap;pointer-events:none}#usage b{font-weight:500;color:var(--ink)}
 /* brightness: the sun button and its slider */
 #bri{position:absolute;right:90px;top:736px;z-index:2;display:flex;align-items:center;gap:12px;border-radius:28px;color:var(--mut)}#bri button{width:56px;height:56px;border-radius:28px;display:grid;place-items:center}
 #bri:not(.open) input{display:none}#bri.open{padding-left:24px;background:var(--surf)}#bri.open button{color:var(--ice)}#bri input{width:190px}
@@ -225,6 +227,7 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 </main>
 <nav aria-label="Screens"></nav>
 <div class="vol sl" id="vol" hidden><button type="button" aria-label="Volume"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><input type="range" min="0" max="100" step="1" aria-label="Volume"></div>
+<div id="usage" aria-label="What Claude costs" hidden></div>
 <div id="bri" class="sl"><input type="range" min="10" max="100" step="1" aria-label="Brightness"><button type="button" aria-label="Brightness"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3.5v1.8M12 18.7v1.8M3.5 12h1.8M18.7 12h1.8M6 6l1.3 1.3M16.7 16.7L18 18M18 6l-1.3 1.3M7.3 16.7L6 18"/></svg></button></div>
 <button type="button" id="sleep" aria-label="Turn the screen off"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
 <div id="skyfall" aria-hidden="true"></div>
@@ -244,18 +247,18 @@ nav button[aria-current]{background:var(--surf);color:var(--ink);font-weight:500
 <div id="ans" role="status" hidden><div id="answho"></div><div class="body"><div id="anstext"></div></div><div class="row" style="gap:20px"><div class="vol sl"><button type="button" aria-label="Volume"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><input type="range" min="0" max="100" step="1" aria-label="Volume"></div><button type="button" id="ansplay" hidden>Play the answer</button><button type="button" id="ansx">Stop</button></div></div>
 </div>
 <div id="night" aria-hidden="true"></div>
-<script src="config.js?v=57"></script>
-<script src="app.js?v=57"></script>
-<script src="night.js?v=57"></script>
-<script src="training.js?v=57"></script>
-<script src="remote.js?v=57"></script>
-<script src="looks.js?v=57"></script>
-<script src="scenes.js?v=57"></script>
-<script src="sky.js?v=57"></script>
-<script src="ledges.js?v=57"></script>
-<script src="antics.js?v=57"></script>
-<script src="mogul.js?v=57"></script>
-<script src="voice-fx.js?v=57"></script>
-<script src="voice.js?v=57"></script>
+<script src="config.js?v=58"></script>
+<script src="app.js?v=58"></script>
+<script src="night.js?v=58"></script>
+<script src="training.js?v=58"></script>
+<script src="remote.js?v=58"></script>
+<script src="looks.js?v=58"></script>
+<script src="scenes.js?v=58"></script>
+<script src="sky.js?v=58"></script>
+<script src="ledges.js?v=58"></script>
+<script src="antics.js?v=58"></script>
+<script src="mogul.js?v=58"></script>
+<script src="voice-fx.js?v=58"></script>
+<script src="voice.js?v=58"></script>
 </body>
 </html>

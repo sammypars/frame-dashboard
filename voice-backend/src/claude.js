@@ -86,8 +86,9 @@ export async function warm(env, facts, able, cuss) {
 }
 
 /* able = a frame that can show animations and run timers is connected
-   early = told the first sentence as soon as it is written, so it can be turned into speech right away */
-export async function answer(env, facts, now, turns, question, { able = false, cuss = false, mood = "", early, took = {} } = {}) {
+   early = told the first sentence as soon as it is written, so it can be turned into speech right away
+   spent = told the size of each request, to add up what it cost */
+export async function answer(env, facts, now, turns, question, { able = false, cuss = false, mood = "", early, spent, took = {} } = {}) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 60_000, maxRetries: 1 });
   const messages = turns.flatMap((t) => [{ role: "user", content: t.q }, { role: "assistant", content: t.a }]), began = Date.now();
   messages.push({ role: "user", content: `${FEELING[mood] ? FEELING[mood] + "\n\n" : ""}<notes>\n${now}\n</notes>\n\n<question>\n${question}\n</question>` });
@@ -108,7 +109,7 @@ export async function answer(env, facts, now, turns, question, { able = false, c
         words += e.delta.text; const s = firstSentence(words); if (s) { told = true; early(s); }
       }
       res = await stream.finalMessage();
-      const u = res.usage || {}; /* sizes only, to see what a slow answer was busy with */
+      const u = res.usage || {}; spent?.(res.model, u); /* sizes only, to see what a slow answer was busy with */
       took.fresh = (took.fresh || 0) + (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0); took.known = (took.known || 0) + (u.cache_read_input_tokens || 0);
       took.wrote = (took.wrote || 0) + (u.output_tokens || 0); took.searches = (took.searches || 0) + (u.server_tool_use?.web_search_requests || 0);
       if (res.stop_reason !== "pause_turn") break;

@@ -135,6 +135,17 @@ try {
   await mode("slow"); const [x, y] = await Promise.all([typed("one"), wait(400).then(() => typed("two"))]); is("one question at a time", x.status === 200 && y.status === 409, [x, y]);
   await mode(""); is("a long recording is refused", (await ask(new Uint8Array(1_600_000), { "Content-Type": "audio/wav" })).status === 413);
   await fetch(base + "/__count?n=60"); await log(); a = await typed("x"); l = await log(); is("the daily limit holds", a.status === 429 && !l.some((z) => z.claude), a);
+  /* what it costs */
+  {
+    const { add, cost, priced } = await import("../src/spend.js"), { readFileSync } = await import("node:fs"), near = (x, y) => Math.abs(x - y) < 1e-9, h = "claude-haiku-5-5";
+    is("costs follow the price list", near(cost(h, { input_tokens: 1000, cache_creation_input_tokens: 20000, cache_read_input_tokens: 10000, output_tokens: 100, server_tool_use: { web_search_requests: 2 } }), .0001 + .004 + .0001 + .00005 + .02) && near(cost(h, { input_tokens: 1, cache_read_input_tokens: 100000 }), 5 * (.1 + 1000) / 1e6) && cost(h, undefined) === 0);
+    is("the model in use has a price", priced(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").match(/"MODEL": "([^"]+)"/)[1]));
+    const a = add(add(undefined, "2027-01-30", 1), "2027-01-31", 2), b = add(a, "2027-02-01", 4); is("totals start over with the day and the month", a.today === 2 && a.month === 3 && b.today === 4 && b.month === 4 && add(a, "2027-01-31").month === 3, [a, b]);
+    await fetch(base + "/__count?n=0"); ws.got.length = 0; await typed("hi"); await wait(300); is("a frame that doesn't show costs isn't sent them", !ws.got.some((x) => x.type === "usage"), ws.got);
+    ws.send("usage"); await wait(200); const u1 = ws.got.find((x) => x.type === "usage"); ws.got.length = 0; await typed("hi"); await wait(300); const u2 = ws.got.find((x) => x.type === "usage");
+    is("the frame gets the total, and a new one after each question", u1?.today > 0 && near(u2?.today - u1.today, .6e-6) && near(u2.month - u1.month, .6e-6), [u1, u2]);
+    is("what it costs isn't public", !/today|month/.test(await (await fetch(base + "/speed", { headers: { Origin } })).text()));
+  }
   ws.close();
 } catch (e) { bad++; console.log("FAIL", e.message, out.slice(-1500)); }
 finally { try { process.kill(-dev.pid); } catch (e) {} }
