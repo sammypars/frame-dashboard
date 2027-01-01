@@ -257,16 +257,25 @@ function photosOf(c, small) {
   if (c.img) l.push(`${c.img}?rand=${t}`);
   return l;
 }
+/* the newest good photo of each camera, kept ready so a swipe shows it at once */
+const snaps = {};
+function snapOf(c, ok, no, small) {
+  const srcs = photosOf(c, small), next = () => {
+    const u = srcs.shift(); if (!u) return no && no();
+    const im = new Image(); im.onerror = next;
+    im.onload = () => { if (im.naturalWidth <= 120) return next(); const s = { u, im, at: local() }; if (!small || !snaps[stateKey(c)]?.big) snaps[stateKey(c)] = { ...s, big: !small }; if (ok) ok(s); };
+    im.src = u;
+  };
+  next();
+}
 class Camera {
   constructor(el, mtn, screen, first = 0, all = false) {
     this.all = all;
     this.mtn = mtn; this.screen = screen; this.i = 0; this.paused = false; this.bad = {}; this.photoAt = null;
     el.innerHTML = `<div class="cam"><div class="off">Loading camera</div><img alt="" hidden></div><div class="capt"><div><b></b><span></span></div><div class="dots"></div></div>`;
     this.box = el.querySelector(".cam"); this.off = el.querySelector(".off"); this.img = el.querySelector("img"); this.cap = el.querySelector(".capt b"); this.sub = el.querySelector(".capt span"); this.dots = el.querySelector(".dots");
-    this.img.onload = () => { if (this.img.naturalWidth <= 120) return this.nextPhoto(); this.img.hidden = false; this.photoAt = local(); this.label(); };
-    this.img.onerror = () => this.nextPhoto();
     this.dots.onclick = (e) => { const b = e.target.closest("button"); if (b) this.show(+b.dataset.i); };
-    swipe(this.box, (d) => this.show((this.i + d + this.list().length) % this.list().length), true);
+    swipe(this.box, (d) => this.show((this.i + d + this.list().length) % this.list().length), true, true);
     this.show(first);
   }
   list() {
@@ -275,17 +284,31 @@ class Camera {
   }
   get cam() { const l = this.list(); return l[Math.min(this.i, l.length - 1)]; }
   use(m) { this.mtn = m; this.show(0); }
-  show(i) { this.stop(); this.i = i; this.img.hidden = true; this.photoAt = null; this.off.textContent = "Loading camera"; this.dots.innerHTML = this.list().map((c, n) => `<button type="button" data-i="${n}" aria-label="Show ${esc(c.name)}" ${n === i ? 'aria-current="true"' : ""}><i></i></button>`).join(""); this.photo(); this.sync(); if (this.onShow) this.onShow(); }
-  photo() {
-    const c = this.cam; this.srcs = photosOf(c); this.img.style.objectFit = c.fit || "";
-    this.img.alt = c.name + " webcam"; this.nextPhoto();
+  show(i) {
+    this.stop(true); this.i = i; const c = this.cam, s = snaps[stateKey(c)];
+    this.photoAt = null; this.off.textContent = "Loading camera"; if (s) this.put(c, s); else this.img.hidden = true;
+    this.dots.innerHTML = this.list().map((c, n) => `<button type="button" data-i="${n}" aria-label="Show ${esc(c.name)}" ${n === i ? 'aria-current="true"' : ""}><i></i></button>`).join("");
+    /* On Home and Ski, the sharp photo and the live video wait until the swiping stops: starting a video is the slow part */
+    clearTimeout(this.still); this.moving = !this.all;
+    if (this.moving) this.still = setTimeout(() => { this.moving = false; if (s) this.photo(); this.sync(); }, 800);
+    if (!s || this.all) this.photo();
+    this.sync(); if (this.onShow) this.onShow();
   }
-  nextPhoto() { const u = this.srcs.shift(); if (u) this.img.src = u; else if (!this.photoAt) { this.img.hidden = true; this.off.textContent = "Camera offline"; this.label(); } }
+  put(c, s) { this.img.style.objectFit = c.fit || ""; this.img.alt = c.name + " webcam"; if (this.img.src !== s.u) this.img.src = s.u; this.img.hidden = false; this.photoAt = s.at; this.label(); }
+  photo() {
+    const c = this.cam, k = stateKey(c), here = () => stateKey(this.cam) === k;
+    snapOf(c, (s) => { if (here()) this.put(c, s); }, () => { if (here() && !this.photoAt) { this.img.hidden = true; this.off.textContent = "Camera offline"; this.label(); } });
+  }
+  /* small photos of the other cameras in this tile, so the next swipe has something to show */
+  ready() {
+    const t = Math.floor(Date.now() / (CONFIG.photoMinutes * 6e4)) + this.mtn; if (this.all || this.paused || this.moving || this.got === t || S.screen !== this.screen || document.hidden || S.dark) return;
+    this.got = t; this.list().forEach((c) => { if (c !== this.cam && stateKey(c) !== stateKey(this.cam)) { delete (snaps[stateKey(c)] || {}).big; snapOf(c, null, null, true); } });
+  }
   label() { const c = this.cam; this.cap.textContent = c.name; this.sub.textContent = (this.playing ? "Live" : this.photoAt ? "Photo from " + clock(this.photoAt) : CONFIG.mountains[this.mtn].name) + (this.playing || !this.photoAt ? " · " + c.where : ""); }
   /* play only the camera someone can see */
   sync() {
-    const c = this.cam, want = S.live && !this.paused && c.yt && S.screen === this.screen && !document.hidden && !S.dark && !(this.bad[c.yt] > Date.now()) && (this.fr || !Camera.held) && location.protocol !== "file:";
-    if (want && !this.fr) this.start(c.yt); else if (!want && this.fr) this.stop(); this.label();
+    const c = this.cam, want = S.live && !this.paused && !this.moving && c.yt && S.screen === this.screen && !document.hidden && !S.dark && !(this.bad[c.yt] > Date.now()) && (this.fr || !Camera.held) && location.protocol !== "file:";
+    if (want && !this.fr) this.start(c.yt); else if (!want && this.fr) this.stop(); this.label(); this.ready();
   }
   start(id) {
     const f = document.createElement("iframe"); f.title = this.cam.name + " live video"; f.allow = "autoplay; encrypted-media"; f.tabIndex = -1; f.referrerPolicy = "strict-origin-when-cross-origin";
@@ -295,7 +318,8 @@ class Camera {
   }
   patience(s) { clearTimeout(this.wait); this.wait = setTimeout(() => this.fail(), s * 1000); }
   fail() { if (!this.fr) return; this.bad[this.vid] = Date.now() + 15 * 6e4; this.stop(); this.photo(); if (this.onFail) this.onFail(); }
-  stop() { clearTimeout(this.wait); clearInterval(this.ping); if (this.fr) { this.fr.remove(); this.fr = null; } this.playing = false; this.seen = false; if (this.cap) this.label(); }
+  /* soft = hide the video now and take it down a moment later, so the next photo is on screen first */
+  stop(soft) { clearTimeout(this.wait); clearInterval(this.ping); if (this.fr) { const f = this.fr; this.fr = null; if (soft) { f.style.opacity = 0; setTimeout(() => f.remove(), 100); } else f.remove(); } this.playing = false; this.seen = false; if (this.cap) this.label(); }
   /* The live video takes about half of the frame's processor, which the voice needs. So while Mogul answers,
      it pauses and the latest photo shows instead */
   static hold(on) { if (!!Camera.held === on) return; Camera.held = on; cams.forEach((c) => c.rest(on)); }
@@ -475,18 +499,22 @@ function go(i) {
   cams.forEach((c) => c.sync()); dispatchEvent(new Event("screen"));
 }
 let swiped = 0;
-function swipe(el, fn, stop) {
-  let x = null, y = 0, id = null;
-  el.addEventListener("pointerdown", (e) => { if (stop) e.stopPropagation(); if (!e.isPrimary) return; x = e.clientX; y = e.clientY; id = e.pointerId; });
-  addEventListener("pointerup", (e) => { if (x == null || e.pointerId !== id) return; const dx = (e.clientX - x) / scale, dy = (e.clientY - y) / scale; x = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = Date.now(); fn(dx < 0 ? 1 : -1); } });
-  addEventListener("pointercancel", () => { x = null; });
+/* early = act as soon as the finger has gone far enough, without waiting for it to lift */
+function swipe(el, fn, stop, early) {
+  let x = null, y = 0, id = null, did = false;
+  const check = (e) => { const dx = (e.clientX - x) / scale, dy = (e.clientY - y) / scale; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { x = null; did = true; swiped = Date.now(); fn(dx < 0 ? 1 : -1); } };
+  el.addEventListener("pointerdown", (e) => { if (stop) e.stopPropagation(); if (!e.isPrimary) return; x = e.clientX; y = e.clientY; id = e.pointerId; did = false; });
+  if (early) addEventListener("pointermove", (e) => { if (x != null && e.pointerId === id) check(e); });
+  addEventListener("pointerup", (e) => { if (e.pointerId !== id) return; if (x != null) check(e); else if (did) swiped = Date.now(); /* so letting go isn't taken for a tap */ x = null; did = false; });
+  addEventListener("pointercancel", () => { x = null; did = false; });
 }
 let scale = 1;
 function fit() { scale = Math.min(innerWidth / 1280, innerHeight / 800) || 1; $("stage").style.transform = `translate(${(innerWidth - 1280 * scale) / 2}px,${(innerHeight - 800 * scale) / 2}px) scale(${scale})`; }
 addEventListener("resize", fit); fit();
 document.addEventListener("click", (e) => {
   if (Date.now() - swiped < 350) { e.preventDefault(); e.stopPropagation(); return; }
-  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal],[data-day],[data-more],[data-rot],[data-train]"); if (!b) return; const d = b.dataset;
+  const b = e.target.closest("[data-go],[data-city],[data-mtn],[data-view],[data-set],[data-cams],[data-cam],[data-cal],[data-day],[data-more],[data-rot],[data-train]");
+  if (!b) { const c = cams.find((c) => !c.all && c.box.contains(e.target)); if (c) openGrid(c.mtn); return; } const d = b.dataset;
   if (d.go) { if (d.city) setCity(d.city); go(+d.go); } else if (d.train) { T.view = d.train; safe(drawTraining); } else if (d.city) setCity(d.city); else if (d.mtn) setMtn(d.mtn); else if (d.view) setCalView(d.view); else if (d.cal) calMove(d.cal); else if (d.day) openDay(d.day); else if ("rot" in d) setRotate(); else if ("more" in d) showCams(camView === "more" ? "" : "more"); else if ("set" in d) openSet(); else if ("cams" in d) showCams(camView === "all" ? "" : "all"); else if (d.cam) showCams("one", +d.cam);
 }, true);
 document.addEventListener("dragstart", (e) => e.preventDefault());
@@ -551,6 +579,8 @@ function showCams(view, i, auto) {
   if (view === "one") { if (!bigCam) { bigCam = new Camera($("camone"), S.mtn, 3, i, true); bigCam.onShow = bigCam.onLive = armRotate; bigCam.onFail = nextCam; cams.push(bigCam); } else { bigCam.mtn = S.mtn; bigCam.show(i); } }
   skiCam.paused = view !== ""; if (bigCam) bigCam.paused = view !== "one"; armRotate(); cams.forEach((c) => c.sync()); safe(drawSki); dispatchEvent(new Event("screen"));
 }
+/* a tap on the webcam on Home or Ski: every camera of that mountain */
+function openGrid(m) { if (!shown(3)) return; if (S.mtn !== m) setMtn(m); go(3); showCams("all"); }
 function setRotate() { rot.on = !rot.on; store.set("rotate", rot.on); if (rot.grid) showCams("all"); else { drawRotate(); armRotate(); } }
 function drawRotate() { const b = $("rotgo"); b.hidden = camView !== "one" && !rot.grid; b.textContent = rot.on ? "Stop rotating" : "Rotate"; }
 /* slideshow: starts when a camera is opened. Live cameras get their time once the video is really showing. */
