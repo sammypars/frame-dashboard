@@ -1,7 +1,7 @@
 /* The private part of the voice assistant. The phone sends a recording here, and the frame gets the answer.
    Setup steps are in README.md. */
 import { DurableObject } from "cloudflare:workers";
-import { answer, warm } from "./claude.js";
+import { answer, start, warm } from "./claude.js";
 import { moodOf } from "./mood.js";
 import { bachelor } from "./bachelor.js";
 import { VOICES, known } from "./voices.js";
@@ -180,7 +180,7 @@ export class Room extends DurableObject {
     const hour = +new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" });
     if (!this.env.ANTHROPIC_API_KEY || (!always && (hour < 6 || hour >= 22))) return;
     const [t, c, o] = await Promise.all(["training", "calendar", "outside"].map((k) => this.ctx.storage.get(k))), facts = this.facts(t, c, o), able = this.able();
-    const id = await hash(JSON.stringify([this.env.MODEL, this.env.THINK, able, facts])), last = await this.ctx.storage.get("ready");
+    const id = await hash(JSON.stringify([start(this.env, able), facts])), last = await this.ctx.storage.get("ready");
     if (last?.id === id && Date.now() - last.at < READY_FOR) return;
     const began = Date.now(), u = await warm(this.env, facts, able); await this.ctx.storage.put("ready", { id, at: Date.now() });
     await this.ctx.storage.put("readied", { took: Date.now() - began, fresh: (u?.input_tokens || 0) + (u?.cache_creation_input_tokens || 0), known: u?.cache_read_input_tokens || 0 });
