@@ -21,7 +21,7 @@ const CANT = "You can't change the calendar, send messages or control anything y
 const CAN = `You can start one timer on the frame and turn its screen off and on, but you can't change the calendar, send messages or control anything else, so say so if asked.
 
 The frame can show an animation with some answers. To show one, end with a line that holds only a marker. The marker is never read aloud or shown. Always use one when the question is mainly about one of these, however it is worded, and leave it out for anything else:
-[scene: weather eugene] the weather now, today or in the next few days. The place is eugene, newport (Newport Beach), bend, lowell, bachelor or willamette. Use eugene when no place is named. The last two are the ski areas, for their temperature, wind or sky
+[scene: weather eugene] the weather now, today or in the next few days. The place is eugene, newport (Newport, on the Oregon coast), bend, lowell, bachelor or willamette. Use eugene when no place is named. The last two are the ski areas, for their temperature, wind or sky
 [scene: day 2026-01-31] what is on the calendar for one day, up to two weeks ahead. Use that day's date
 [scene: homework] what homework is due
 [scene: snow bachelor] how much new snow there is, or how the skiing is. The mountain is bachelor or willamette

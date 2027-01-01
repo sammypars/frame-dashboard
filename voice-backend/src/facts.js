@@ -1,6 +1,6 @@
 /* What Claude is told along with each question. The places match config.js on the dashboard. */
 const ZONE = "America/Los_Angeles";
-const PLACES = [["Eugene", 44.0521, -123.0868], ["Newport Beach, California", 33.6189, -117.9289], ["Bend", 44.0582, -121.3153], ["Lowell", 43.9185, -122.7834], ["Mt. Bachelor summit", 43.9792, -121.6886, 9065], ["Mt. Bachelor base", 43.9792, -121.6886, 6300], ["Willamette Pass summit", 43.6090, -122.0170, 6683]];
+const PLACES = [["Eugene", 44.0521, -123.0868], ["Newport, Oregon", 44.6368, -124.0535], ["Bend", 44.0582, -121.3153], ["Lowell", 43.9185, -122.7834], ["Mt. Bachelor summit", 43.9792, -121.6886, 9065], ["Mt. Bachelor base", 43.9792, -121.6886, 6300], ["Willamette Pass summit", 43.6090, -122.0170, 6683]];
 const SKI = "https://sammypars.github.io/Mt.Bachelor-weather-tracker/data/";
 const RESORTS = [["Mt. Bachelor", "mtbachelor.json"], ["Willamette Pass", "willamette.json"]];
 

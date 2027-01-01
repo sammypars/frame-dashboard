@@ -16,7 +16,7 @@ function applyChoices(c) {
   if (c.homeAfterMinutes >= 1) CONFIG.homeAfterMinutes = c.homeAfterMinutes;
   HIDE.clear(); (Array.isArray(c.hide) ? c.hide : []).forEach((p) => { if (p !== "home") HIDE.add(p); });
 }
-/* Home moved to Eugene and Newport Beach on 2026-12-31, so older phone picks for those two stop counting once. remote.js saves the new ones */
+/* Home moved to Eugene and Newport on 2026-12-31, so older phone picks for those two stop counting once. remote.js saves the new ones */
 const MOVED = "2026-12-31", moving = () => store.get("moved", "") !== MOVED;
 if (moving()) { const c = store.get("choices", {}) || {}; delete c.homeCity; delete c.homePanel; store.set("choices", c); }
 applyChoices(store.get("choices", {}) || {});
@@ -61,6 +61,7 @@ const S = {
   screen: 0, city: CONFIG.homeCity, mtn: store.get("mtn", "bachelor"), calView: store.get("calView", "week"), calOff: 0,
   wx: store.get("wx", {}), ski: store.get("ski", {}), cal: store.get("cal", null), calErr: "", live: store.get("live", true), ok: Date.now()
 };
+if (S.wx.newport && S.wx.newport.longitude > -120) delete S.wx.newport; /* saved when this was Newport Beach, California */
 if (!CONFIG.mountains[S.mtn]) S.mtn = "bachelor";
 async function getJSON(u, wait = 25000) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), wait);

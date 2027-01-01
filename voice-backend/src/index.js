@@ -296,7 +296,7 @@ export class Room extends DurableObject {
     if (audio.byteLength < 2000) return "";
     let r; const teams = ((await this.ctx.storage.get("training"))?.standings?.overall || []).map((x) => x.name);
     try {
-      r = await this.env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: base64(audio), language: "en", vad_filter: true, initial_prompt: "A question about Eugene, Newport Beach, Bend, Lowell, Mt. Bachelor, Willamette Pass, homework, the calendar, or rowing: league standings, points, meters, 2k, split, erg." + (teams.length ? ` The teams are ${teams.join(", ")}.` : "") });
+      r = await this.env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: base64(audio), language: "en", vad_filter: true, initial_prompt: "A question about Eugene, Newport, Bend, Lowell, Mt. Bachelor, Willamette Pass, homework, the calendar, or rowing: league standings, points, meters, 2k, split, erg." + (teams.length ? ` The teams are ${teams.join(", ")}.` : "") });
     } catch (e) { console.error(e); throw new Oops(502, "Couldn’t turn that into words. The free daily allowance may be used up."); }
     return r.text || "";
   }

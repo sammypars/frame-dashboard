@@ -7,7 +7,7 @@ const CONFIG = {
     eugene: { name: "Eugene", lat: 44.0521, lon: -123.0868 },
     bend: { name: "Bend", lat: 44.0582, lon: -121.3153 },
     lowell: { name: "Lowell", lat: 43.9185, lon: -122.7834 },
-    newport: { name: "Newport Beach", lat: 33.6189, lon: -117.9289 }
+    newport: { name: "Newport", lat: 44.6368, lon: -124.0535 }
   },
   homeCam: "bachelor",   // whose webcams Home shows
   homePanel: "newport",  // under the webcam on Home: a city from the list above, "bachelor" = ski weather, "calendar" = today and homework

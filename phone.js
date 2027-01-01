@@ -9,7 +9,7 @@ const KEEP = [[0, "Until tapped"], [10, "10 min"], [60, "1 hour"]];
 const names = (o) => Object.entries(o).map(([k, x]) => [k, x.name]);
 const CHOICES = {
   homeCity: names(CONFIG.cities), homeCam: names(CONFIG.mountains),
-  homePanel: [["newport", "Newport Beach"], ["bachelor", "Ski weather"], ["calendar", "Calendar"]],
+  homePanel: [["newport", "Newport"], ["bachelor", "Ski weather"], ["calendar", "Calendar"]],
   voice: [], /* the favorites, filled in by drawVoices */
   camSeconds: [[10, "10 sec"], [20, "20 sec"], [30, "30 sec"], [60, "1 min"]],
   homeAfterMinutes: [[2, "2 min"], [5, "5 min"], [15, "15 min"], [60, "1 hour"]]
