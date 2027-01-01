@@ -85,7 +85,8 @@ try {
   /* and a frame that can play it while it is being made */
   ws.send("stream"); await wait(200); await log(); ws.got.length = 0; a = await typed("How much snow?"); await wait(500);
   is("speech is passed on bit by bit, in one go", ws.got.filter((x) => x.type !== "answer").map((x) => x.type || "b").join().replace(/(b,)+/g, "b,") === "thinking,sound,b,soundend" && ws.got.find((x) => x.type === "sound").stream === true && ws.got.filter((x) => x.byteLength).reduce((n, x) => n + x.byteLength, 0) === 10000, ws.got);
-  ws.send("playing " + a.id); await wait(200); const h = await liv({ do: "hello" }); is("the phone can ask how long it took", h.took?.id === a.id && h.took.voice >= h.took.heard && h.took.words >= h.took.heard, h);
+  ws.send("playing " + a.id + " 120"); ws.send("gaps " + a.id + " 1"); await wait(200); const h = await liv({ do: "hello" }); is("the phone can ask how long it took", h.took?.id === a.id && h.took.voice >= h.took.heard && h.took.words >= h.took.heard, h);
+  const sp = await (await fetch(base + "/speed", { headers: { Origin } })).json(); is("times are kept, without any words", sp.length === 1 && sp[0].gaps === 1 && sp[0].buffer === 120 && sp[0].voice === "asteria" && !/Bachelor|snow/i.test(JSON.stringify(sp)), sp);
   ws.got.length = 0; await fetch(base + "/ask?voice=bolt", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, "Content-Type": "application/json" }, body: JSON.stringify({ text: "hi" }) }); await wait(300);
   is("a voice with an effect still comes whole", ws.got.map((x) => x.type || x.byteLength).join() === "thinking,answer,sound,5000,sound,5000" && ws.got[2].fx === "robot", ws.got);
   await mode("search"); ws.got.length = 0; a = await typed("When is the game?"); await wait(300); l = (await log()).filter((x) => /aura/.test(x.ai)).map((x) => x.head);

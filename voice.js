@@ -69,10 +69,11 @@ function vStart(url, sample) {
 function vGo(sample) {
   player.play().catch((e) => { if (sample) { console.warn("voice: " + e.message); return; } if (e.name === "AbortError") return; if (e.name === "NotAllowedError") { if (Mogul.open && VO.last) { Mogul.leave(); vShow("Mogul", VO.last.question, VO.last.text, 60); } $("ansplay").hidden = false; } vHideIn(60); });
 }
-/* Or it comes bit by bit while it is still being made, and plays as it arrives. It waits for a head start first,
-   in seconds of speech, so it doesn't run dry. Speech that comes in much faster than it plays needs less of one.
-   If it runs dry anyway, the head start grows, and it slowly shrinks again when all goes well. */
-const LEAD = { least: 2.5, quick: 1.2, most: 8, now: () => Math.min(LEAD.most, Math.max(LEAD.least, +store.get("voiceLead", 0) || 0)) };
+/* Or it comes bit by bit while it is still being made, and plays as it arrives. It waits for a small head start first,
+   in seconds of speech. Speech that is made slower than it plays needs more of one, so that it lasts to the end.
+   If it runs dry anyway, the head start grows, and it shrinks again when all goes well. */
+const LEAD = { least: .8, most: 3, longest: 12, now: () => Math.min(LEAD.most, Math.max(LEAD.least, +store.get("voiceStart", 0) || 0)),
+  need(ahead, ms) { const speed = ahead * 1000 / (ms + 150); return LEAD.now() + (speed >= 1.3 ? 0 : Math.min(5, LEAD.longest * (1 / speed - 1))); } };
 const vFlows = !!window.MediaSource && MediaSource.isTypeSupported("audio/mpeg");
 function vFlow() {
   if (!vOpen()) return; const src = new MediaSource(), bits = []; let buf = null, over = false, waiting = true, gaps = 0, from = 0;
@@ -80,18 +81,17 @@ function vFlow() {
     if (VO.feed !== feed || !buf || buf.updating || src.readyState !== "open") return;
     const b = buf.buffered, ahead = b.length ? b.end(b.length - 1) - player.currentTime : 0;
     if (bits.length) buf.appendBuffer(bits.shift()); else if (over) src.endOfStream();
-    const lead = LEAD.now(), quick = lead === LEAD.least && !gaps && ahead >= LEAD.quick && ahead * 1000 > 4 * (Date.now() - from);
-    if (waiting && (quick || ahead >= lead || (over && !bits.length))) { waiting = false; vGo(); }
+    if (waiting && (ahead >= (gaps ? LEAD.most : LEAD.need(ahead, Date.now() - from)) || (over && !bits.length))) { waiting = false; VO.wait = VO.wait || Date.now() - from; vGo(); }
   };
   const feed = { add(b) { if (!over) { from = from || Date.now(); bits.push(b); go(); } }, end() { over = true; go(); },
-    dry() { if (waiting || VO.feed !== feed || src.readyState !== "open") return; gaps++; waiting = true; player.pause(); store.set("voiceLead", Math.min(LEAD.most, LEAD.now() * 2)); go(); },
-    done() { if (!gaps) store.set("voiceLead", Math.max(LEAD.least, LEAD.now() * .95)); if (vws && vws.readyState === 1) vws.send(`gaps ${VO.id} ${gaps}`); } }; VO.feed = feed; VO.on = true;
+    dry() { if (waiting || VO.feed !== feed || src.readyState !== "open") return; gaps++; waiting = true; player.pause(); store.set("voiceStart", Math.min(LEAD.most, LEAD.now() + .7)); go(); },
+    done() { if (!gaps) store.set("voiceStart", Math.max(LEAD.least, LEAD.now() * .93)); if (vws && vws.readyState === 1) vws.send(`gaps ${VO.id} ${gaps}`); } }; VO.feed = feed; VO.on = true; VO.wait = 0;
   src.onsourceopen = () => { if (VO.feed !== feed) return; buf = src.addSourceBuffer("audio/mpeg"); buf.onupdateend = go; go(); };
   VO.url = URL.createObjectURL(src); player.src = VO.url; vHideIn(180);
 }
 player.onwaiting = () => { if (VO.feed) VO.feed.dry(); };
 /* tells the backend when the voice starts, so the phone can show how long it took */
-player.onplaying = () => { if (VO.id && VO.told !== VO.id && vOpen() && vws && vws.readyState === 1) { VO.told = VO.id; vws.send("playing " + VO.id); } };
+player.onplaying = () => { if (VO.id && VO.told !== VO.id && vOpen() && vws && vws.readyState === 1) { VO.told = VO.id; vws.send(`playing ${VO.id} ${VO.wait || 0}`); } };
 /* a piece is over: play the next one, wait a little for it, or finish */
 function vDone() {
   VO.on = false; if (VO.feed) VO.feed.done(); if (VO.line.length) { vNext(); return; }

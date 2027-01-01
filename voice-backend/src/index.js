@@ -26,7 +26,7 @@ export default {
     if (request.headers.get("Origin") !== env.SITE) return new Response("Not found", { status: 404 });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env) });
     if (path === "/bachelor" && request.method === "GET") { const b = await bachelor(); return Response.json(b || { error: "Couldn’t reach Mt. Bachelor." }, { status: b ? 200 : 502, headers: cors(env) }); }
-    const ok = (path === "/frame" && request.headers.get("Upgrade") === "websocket") || ((path === "/ask" || path === "/live") && request.method === "POST");
+    const ok = (path === "/speed" && request.method === "GET") || (path === "/frame" && request.headers.get("Upgrade") === "websocket") || ((path === "/ask" || path === "/live") && request.method === "POST");
     if (!ok) return new Response("Not found", { status: 404, headers: cors(env) });
     return env.ROOM.get(env.ROOM.idFromName("home")).fetch(request);
   }
@@ -50,6 +50,7 @@ export class Room extends DurableObject {
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === "/frame") return this.connect(request);
+    if (path === "/speed") return Response.json((await this.ctx.storage.get("speeds")) || [], { headers: cors(this.env) });
     if (path === "/threshold-key") return Response.json(await publicKey(this.ctx.storage));
     let status = 200, body;
     try { body = await (path === "/live" ? this.live(request) : this.ask(request)); }
@@ -102,6 +103,8 @@ export class Room extends DurableObject {
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 1000);
     return new Response(null, { status: 101, webSocket: mine, headers: { "Sec-WebSocket-Protocol": "frame" } });
   }
+  /* how long each step of an answer took, in milliseconds. No words and no dates, so anyone may read it */
+  speed(t) { const out = { voice: t.reader, model: this.env.MODEL, letters: t.letters }; for (const k of ["checked", "heard", "sentence", "answered", "made"]) out[k] = t[k]; return { ...out, playing: t.voice, buffer: t.wait, gaps: t.gaps }; }
   /* "Disconnect all phones" on the frame: stop trusting the phone we remember */
   async webSocketMessage(ws, m) {
     if (m === "forget") await this.ctx.storage.delete("phone");
@@ -111,8 +114,8 @@ export class Room extends DurableObject {
       await this.refreshTraining();
     }
     else if (m === "remote" || m === "mogul" || m === "parts" || m === "stream") ws.serializeAttachment({ ...ws.deserializeAttachment(), [m]: true }); /* what this frame is new enough for */
-    else if (typeof m === "string" && m === "playing " + this.now && this.took && !this.took.voice) this.took.voice = Date.now() - this.took.began;
-    else if (typeof m === "string" && this.took && m.startsWith("gaps " + this.now + " ")) this.took.gaps = Math.min(99, parseInt(m.split(" ")[2]) || 0);
+    else if (typeof m === "string" && m.startsWith("playing " + this.now) && this.took && !this.took.voice) { this.took.voice = Date.now() - this.took.began; this.took.wait = parseInt(m.split(" ")[2]) || 0; }
+    else if (typeof m === "string" && this.took && m.startsWith("gaps " + this.now + " ")) { this.took.gaps = Math.min(99, parseInt(m.split(" ")[2]) || 0); await this.ctx.storage.put("speeds", [...((await this.ctx.storage.get("speeds")) || []), this.speed(this.took)].slice(-40)); }
   }
   webSocketClose(ws) { try { ws.close(); } catch (e) {} }
   webSocketError() {}
@@ -250,7 +253,7 @@ export class Room extends DurableObject {
       await this.ctx.storage.put("turns", [...turns, { q: question, a: text, at: now }]);
       this.tell({ type: "answer", id, question, mood, ...said }); lap("answered");
       const frames = this.frames().length;
-      whole(text); if (frames) talk();
+      took.reader = voice; took.letters = text.length; whole(text); if (frames) talk();
       return { id, question, answer: text, onFrame: frames > 0 };
     } catch (e) {
       if (shown) this.tell({ type: "error", id, text: e instanceof Oops ? e.message : "Something went wrong. Try again." });
@@ -290,13 +293,13 @@ export class Room extends DurableObject {
       if (!begun) { begun = true; this.tell({ type: "sound", id, stream: true }); }
       if (sound instanceof ArrayBuffer) { this.tell(sound); return; }
       /* the frame is slow with many tiny pieces, so gather them into about half a second of speech each */
-      const from = sound.getReader(); let bits = [], size = 0;
-      const send = () => { if (!size) return; const all = new Uint8Array(size); let at = 0; for (const b of bits) { all.set(b, at); at += b.length; } bits = []; size = 0; this.tell(all.buffer); };
+      const from = sound.getReader(); let bits = [], size = 0, sent = false;
+      const send = () => { if (!size) return; const all = new Uint8Array(size); let at = 0; for (const b of bits) { all.set(b, at); at += b.length; } bits = []; size = 0; sent = true; this.tell(all.buffer); };
       for (;;) {
         const { done, value } = await from.read(); if (old()) { await from.cancel(); return; }
         if (done) { send(); return; }
         if (this.took && !this.took.made) this.took.made = Date.now() - this.took.began;
-        bits.push(value); size += value.byteLength; if (size >= 3000) send();
+        bits.push(value); size += value.byteLength; if (size >= (sent ? 3000 : 1000)) send();
       }
     };
     try {
