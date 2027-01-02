@@ -16,7 +16,7 @@ const Ledges = (() => {
     drawn = Date.now(); const i = S.screen, page = $(SCREENS[i]), at = page.getBoundingClientRect(); if (!on || level <= 0) { lay[i].innerHTML = ""; return; }
     const pos = (q) => ({ x: (q.left - at.left) / scale, y: (q.top - at.top) / scale, w: q.width / scale, h: q.height / scale }), out = [], tops = [];
     const inside = (b) => b.x > -2 && b.y > 6 && b.x + b.w < 1284 && b.y < 720;
-    const walk = document.createTreeWalker(page, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (e) => (e.nodeType === 1 && (e.hidden || /^(svg|video|iframe|img)$/i.test(e.tagName)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    const walk = document.createTreeWalker(page, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (e) => (e.nodeType === 1 && (e.hidden || e.id === "hmeters" /* its words sit right on top of the blocks */ || /^(svg|video|iframe|img)$/i.test(e.tagName)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     for (let e; (e = walk.nextNode()) && out.length < 160;) {
       if (e.nodeType === 1) {
         const b = pos(e.getBoundingClientRect()); if (b.w < 56 || b.h < 20 || b.w > 1200 || b.h > 330 || !inside(b)) continue;

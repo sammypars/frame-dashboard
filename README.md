@@ -54,7 +54,7 @@ The sun button next to the moon opens a brightness slider, from 10% to 100% of t
 The times and brightness are under `night` in `config.js`, and `night.js` does the work.
 
 ## Training
-While the league is on, Home shows your season meters, with who is right ahead of you and right behind you.
+While the league is on, Home shows a small podium beside the clock: your season meters, and how far ahead (+) or behind (−) the people next to you are.
 The Training page shows the Winter Training League and the week's workouts from the Threshold rowing app. It is drawn by `training.js`. The voice backend reads Threshold about every 5 minutes while the frame is on and sends the page what it needs, so `voiceUrl` has to be set. Mogul gets the same numbers, plus meters and points for every day, so he can be asked about them.
 The link is read-only and only answers the voice backend. No training data is kept in this repo. Its other half is the `frame-feed` function in Threshold.
 

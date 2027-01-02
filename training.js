@@ -4,7 +4,7 @@
    d is a day, s and e are local times, more is the coach's extra lines, own = on your own. */
 const T = { data: store.get("training", null), view: "" };
 /* While a Winter League season is on, the page opens on it.
-   T.data.league = { name, week, weeks, weekEnds, ends, until: the last day to show it, over, me: { weekMeters, meters, metersPlace, points }, ahead and behind: { name, value } for whoever is next to you in season meters, or null,
+   T.data.league = { name, week, weeks, weekEnds, ends, until: the last day to show it, over, me: { weekMeters, meters, metersPlace, points }, ahead and behind: { place, name, value } for whoever is next to you in season meters, or null,
      overall: [{ place, name, color, score, me }], weekTeams: [{ place, name, color, earns, points, pointsPlace, pointsEarn, meters, metersPlace, metersEarn, me }],
      byPoints: [{ place, name, team, value, me }], byMeters: the same }
    weekTeams has every team, with the standings points it would get if the week ended now. The other lists are the top three, plus your own row when it is lower. */
@@ -36,13 +36,15 @@ function paceOf(text, best) {
   const m = /2k\s*\+\s*(\d+)(?:\s*-\s*(\d+))?/i.exec(text), b = best.find((x) => x.distance === 2000); if (!m || !b) return "";
   const at = (n) => race(b.seconds / 4 + +n, true); return m[2] ? `${at(m[1])} to ${at(m[2])}` : at(m[1]);
 }
-/* Home: your season meters, with who is right ahead and right behind. It goes away with the league */
+/* Home: a small podium beside the clock, with your season meters and how far off the others are. The top three, or from
+   third place down, you with whoever is right ahead and right behind. It goes away with the league */
 function drawHomeLeague() {
-  const g = leagueOn() ? T.data.league : null, box = $("hmeters"); box.hidden = !g; if (!g) return;
-  /* numbers kept from before the backend sent these two: the top three can fill in */
-  const i = g.byMeters.findIndex((x) => x.me), near = (x, n) => (x === undefined || (x && x.value == null) ? (i >= 0 && Math.abs((g.byMeters[i + n]?.place ?? -9) - g.me.metersPlace) <= 1 ? g.byMeters[i + n] : x) : x);
-  const next = (x, word) => { if (!x) return ""; const gap = Math.abs(Math.round(x.value) - Math.round(g.me.meters)); return `<div><span>${word === "ahead" ? "Ahead of you" : "Behind you"}</span><b class="ell">${esc(x.name)}</b><span>${x.value == null ? "" : gap ? `${meters(gap)} m ${word}` : "Tied with you"}</span></div>`; };
-  box.innerHTML = `<div class="mine"><span>${g.over ? "Winter season, final" : "Winter season"}</span><b>${meters(g.me.meters)} m</b><span>${nth(g.me.metersPlace)} place</span></div>${next(near(g.ahead, -1), "ahead")}${next(near(g.behind, 1), "behind")}`;
+  const g = leagueOn() ? T.data.league : null, box = $("hmeters"), was = box.hidden; box.hidden = !g;
+  if (g) {
+    const me = g.byMeters.find((x) => x.me), close = [g.ahead, me, g.behind], list = g.me.metersPlace > 2 && close.every((x) => x && x.value != null && x.place) ? close : g.byMeters.slice(0, 3);
+    box.innerHTML = [1, 0, 2].map((i) => { const x = list[i]; if (!x) return "<div></div>"; const gap = Math.round(x.value) - Math.round(g.me.meters); return `<div class="s${i + 1}${x.me ? " me" : ""}"><b class="ell">${x.me ? "You" : esc(x.name)}</b><em>${x.me ? meters(x.value) : gap ? (gap > 0 ? "+" : "−") + meters(Math.abs(gap)) : "Tied"}</em><i>${x.place}</i></div>`; }).join("");
+  }
+  if (was !== box.hidden) dispatchEvent(new Event("podium")); /* the weather scene makes room */
 }
 function drawTraining() {
   safe(drawHomeLeague);
@@ -72,7 +74,7 @@ if (DEMO) {
   T.data = {
     days: [0, 1, 2, 3, 4, 5].map((n) => ({ d: at(n), items: [{ slot: "AM", text: "8k easy", more: "", own: true, done: !n }, { slot: "PM", text: "4x10'/2' rest", more: "2k+15", own: false }], practice: { s: at(n) + "T17:00", e: at(n) + "T18:30", where: "Boathouse" } })),
     meters: { [at(-1)]: 12000, [at(-2)]: 8000, [at(-4)]: 15000 }, best: [{ distance: 2000, seconds: 480 }],
-    league: { name: "Demo League", week: 2, weeks: 6, weekEnds: at(2), ends: at(30), me: { weekMeters: 35000, meters: 90000, metersPlace: 2, points: 120.5 }, ahead: { name: "Alex M.", value: 95000 }, behind: { name: "Casey L.", value: 70000 },
+    league: { name: "Demo League", week: 2, weeks: 6, weekEnds: at(2), ends: at(30), me: { weekMeters: 35000, meters: 90000, metersPlace: 2, points: 120.5 }, ahead: { place: 1, name: "Alex M.", value: 95000 }, behind: { place: 3, name: "Casey L.", value: 70000 },
       overall: [team("Red Oars", "#e05a4e", 1), team("Blue Oars", "#5a9be0", 2), team("Green Oars", "#5fbf7a", 3)].map((x, i) => ({ ...x, score: 40 - i * 6, me: !i })),
       weekTeams: [team("Red Oars", "#e05a4e", 1, 90, 10, 80000, 10, true), team("Blue Oars", "#5a9be0", 2, 70, 9, 60000, 9), team("Green Oars", "#5fbf7a", 3, 50, 8, 40000, 8)],
       byPoints: [who(1, "You", 120.5, true), who(2, "Alex M.", 100), who(3, "Casey L.", 80)], byMeters: [who(1, "Alex M.", 95000), who(2, "You", 90000, true), who(3, "Casey L.", 70000)] }

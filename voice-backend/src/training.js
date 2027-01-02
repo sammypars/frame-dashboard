@@ -24,7 +24,7 @@ export async function loadTraining(url, storage) {
   const j = await res.json(); if (!Array.isArray(j.page?.days) || !Array.isArray(j.history)) throw new Error("no training in the answer");
   /* who is right ahead of and right behind Sammy in season meters, for Home */
   const g = j.page.league, all = j.standings?.byMeters || [], i = all.findIndex((x) => x.me);
-  if (g && i >= 0) { const one = (x) => (x ? { name: x.name, value: x.value } : null); g.ahead = one(all[i - 1]); g.behind = one(all[i + 1]); }
+  if (g && i >= 0) { const one = (x) => (x ? { place: x.place, name: x.name, value: x.value } : null); g.ahead = one(all[i - 1]); g.behind = one(all[i + 1]); }
   return j;
 }
 
