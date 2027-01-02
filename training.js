@@ -39,8 +39,10 @@ function paceOf(text, best) {
 /* Home: your season meters, with who is right ahead and right behind. It goes away with the league */
 function drawHomeLeague() {
   const g = leagueOn() ? T.data.league : null, box = $("hmeters"); box.hidden = !g; if (!g) return;
+  /* numbers kept from before the backend sent these two: the top three can fill in */
+  const i = g.byMeters.findIndex((x) => x.me), near = (x, n) => (x === undefined || (x && x.value == null) ? (i >= 0 && Math.abs((g.byMeters[i + n]?.place ?? -9) - g.me.metersPlace) <= 1 ? g.byMeters[i + n] : x) : x);
   const next = (x, word) => { if (!x) return ""; const gap = Math.abs(Math.round(x.value) - Math.round(g.me.meters)); return `<div><span>${word === "ahead" ? "Ahead of you" : "Behind you"}</span><b class="ell">${esc(x.name)}</b><span>${x.value == null ? "" : gap ? `${meters(gap)} m ${word}` : "Tied with you"}</span></div>`; };
-  box.innerHTML = `<div class="mine"><span>${g.over ? "Winter season, final" : "Winter season"}</span><b>${meters(g.me.meters)} m</b><span>${nth(g.me.metersPlace)} place</span></div>${next(g.ahead, "ahead")}${next(g.behind, "behind")}`;
+  box.innerHTML = `<div class="mine"><span>${g.over ? "Winter season, final" : "Winter season"}</span><b>${meters(g.me.meters)} m</b><span>${nth(g.me.metersPlace)} place</span></div>${next(near(g.ahead, -1), "ahead")}${next(near(g.behind, 1), "behind")}`;
 }
 function drawTraining() {
   safe(drawHomeLeague);
