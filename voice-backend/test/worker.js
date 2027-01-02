@@ -19,7 +19,7 @@ globalThis.fetch = async (input, init) => {
     return J({ at: Date.now(), bests: [{ distance: 2000, seconds: 480, set_at: "2026-12-01" }],
       page: { days: [{ d: day(0), items: [{ slot: "PM", text: "2x20'", more: "2k+18", own: false, done: false }], practice: { s: day(0) + "T17:30", e: day(0) + "T19:00", where: "Boathouse" } }], meters: { [day(-1)]: 12000 }, best: [{ distance: 2000, seconds: 480 }],
         league: { name: "Test League", week: 2, weeks: 6, weekStarts: day(-3), weekEnds: day(3), ends: day(20), me: { team: "Red Oars", weekMeters: 12000, weekPoints: 20.5, meters: 50000, points: 90.5, metersPlace: 1, pointsPlace: 1 }, overall: [], byPoints: [], byMeters: [], weekTeams: [{ name: "Red Oars", points: 20.5, pointsPlace: 1, meters: 12000, metersPlace: 2, earns: 18 }] } },
-      standings: { overall: [{ place: 1, name: "Red Oars", score: 40, me: true }], byPoints: [{ ...me, value: 90.5 }], byMeters: [{ ...me, value: 50000 }], weekPoints: [{ ...me, value: 20.5 }], weekMeters: [{ ...me, value: 12000 }] },
+      standings: { overall: [{ place: 1, name: "Red Oars", score: 40, me: true }], byPoints: [{ ...me, value: 90.5 }], byMeters: [{ place: 1, name: "Ana B.", team: "Blue Oars", value: 52000 }, { ...me, place: 2, value: 50000 }], weekPoints: [{ ...me, value: 20.5 }], weekMeters: [{ ...me, value: 12000 }] },
       history: [{ d: day(-1), m: 12000, p: 20.5, did: ["erg, 12,000 m, split 2:10"] }, { d: day(-40), m: 8000, did: ["on the water, 8,000 m"] }], bonusDays: { [day(-2)]: 1 } });
   }
   if (u.hostname === "api.mtbachelor.com") { log.push({ bachelor: u.pathname }); return u.pathname.endsWith("/lifts") ? J([{ name: "Summit", status: "closed", type: "quad", season: "winter", hours: "x" }])

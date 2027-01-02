@@ -16,9 +16,9 @@ function applyChoices(c) {
   if (c.homeAfterMinutes >= 1) CONFIG.homeAfterMinutes = c.homeAfterMinutes;
   HIDE.clear(); (Array.isArray(c.hide) ? c.hide : []).forEach((p) => { if (p !== "home") HIDE.add(p); });
 }
-/* Home moved to Eugene and Newport on 2026-12-31, so older phone picks for those two stop counting once. remote.js saves the new ones */
-const MOVED = "2026-12-31", moving = () => store.get("moved", "") !== MOVED;
-if (moving()) { const c = store.get("choices", {}) || {}; delete c.homeCity; delete c.homePanel; store.set("choices", c); }
+/* The spot under the webcam on Home went back to the calendar on 2027-01-02, so an older phone pick for it stops counting once. remote.js saves the new one */
+const MOVED = "2027-01-02", moving = () => store.get("moved", "") !== MOVED;
+if (moving()) { const c = store.get("choices", {}) || {}; delete c.homePanel; store.set("choices", c); }
 applyChoices(store.get("choices", {}) || {});
 const DEMO = new URLSearchParams(location.search).has("demo");
 if (DEMO) new URLSearchParams(location.search).forEach((v, k) => { if (typeof CONFIG[k] === "number") CONFIG[k] = +v; }); /* to try numbers from config.js: ?demo&mogulRests=0 */

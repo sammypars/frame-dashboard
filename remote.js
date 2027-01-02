@@ -17,7 +17,7 @@ async function ask(body, wait = 30000) {
 let misses = 0, checkTimer, checking = false;
 async function checkIn() {
   if (checking) return; checking = true; clearTimeout(checkTimer);
-  try { if (!DEMO && remoteLink()) { if (moving()) { await ask({ do: "save", settings: { homeCity: CONFIG.homeCity, homePanel: CONFIG.homePanel } }); store.set("moved", MOVED); }
+  try { if (!DEMO && remoteLink()) { if (moving()) { await ask({ do: "save", settings: { homePanel: CONFIG.homePanel } }); store.set("moved", MOVED); }
     const j = await ask({ do: "get" }); misses = 0; S.ok = Date.now(); safe(() => takeRemote(j)); } }
   catch (e) { misses++; console.warn("phone: " + (e.message || e)); }
   /* after a failed try, wait longer, up to a minute */

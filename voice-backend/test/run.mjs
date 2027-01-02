@@ -59,7 +59,7 @@ try {
   ws.got.length = 0; const liv = async (b, h = {}) => { const r = await fetch(base + "/live", { method: "POST", headers: { Origin, Authorization: "Bearer " + PHONE, ...h }, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   is("a wrong key can't change the frame", (await liv({ do: "show", page: "ski" }, { Authorization: "Bearer " + "b".repeat(32) })).status === 401 && !ws.got.length, ws.got);
   is("a frame from before the remote is left alone", (await liv({ do: "show", page: "ski" })).onFrame === false && !ws.got.length, ws.got);
-  ws.send("training"); await wait(200); is("a frame with the page gets it", ws.got.length === 1 && ws.got[0].data.league.name === "Test League" && !("history" in ws.got[0].data), ws.got); ws.got.length = 0;
+  ws.send("training"); await wait(200); is("a frame with the page gets it", ws.got.length === 1 && ws.got[0].data.league.name === "Test League" && ws.got[0].data.league.ahead.value === 52000 && ws.got[0].data.league.behind === null && !("history" in ws.got[0].data), ws.got); ws.got.length = 0;
   ws.send("remote"); await wait(200);
   is("hello says the frame is on, quietly", (await liv({ do: "hello" })).onFrame === true && !ws.got.length, ws.got);
   await liv({ do: "show", page: "ski" }); await liv({ do: "save", settings: { homeCity: "eugene" } }); await liv({ do: "send", id: "abcdef123456", text: " Dinner ", minutes: 10 }); await liv({ do: "remove", id: "abcdef123456" }); await wait(200);

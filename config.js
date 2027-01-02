@@ -10,7 +10,7 @@ const CONFIG = {
     newport: { name: "Newport", lat: 44.6368, lon: -124.0535 }
   },
   homeCam: "bachelor",   // whose webcams Home shows
-  homePanel: "newport",  // under the webcam on Home: a city from the list above, "bachelor" = ski weather, "calendar" = today and homework
+  homePanel: "calendar", // under the webcam on Home: a city from the list above, "bachelor" = ski weather, "calendar" = today and homework
   /* Snow reports, collected every hour by the ski weather site */
   skiData: "https://sammypars.github.io/Mt.Bachelor-weather-tracker/data/",
   mountains: {
